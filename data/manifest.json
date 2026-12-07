@@ -1,7 +1,7 @@
 {
   "data_mode": "measured",
-  "default_snapshot_id": "2026-12-07_996383a0",
-  "notice": "公開対象の測定構成を掲載しています。",
+  "default_snapshot_id": "2026-12-08_ed01e320",
+  "notice": "公開対象の測定構成を掲載しています（1× R9700 他エンジン比較・6構成 1× R9700 は統一 pp2048→tg512 実測、KV階層化・マルチターンは shelf ed01e320 4.01 bpw 新モデル再実測／2×・4× R9700 構成は 2026-12-07 pp512→tg256 実測値を引き継ぎ）。",
   "project": "shelf",
   "schema_version": "1.1",
   "title": "R9700 Local LLM Benchmark",
@@ -20,14 +20,24 @@
   ],
   "snapshots": [
     {
+      "commit": "ed01e320",
+      "date": "2026-12-08",
+      "file": "data/snapshots/2026-12-08_ed01e320.json",
+      "id": "2026-12-08_ed01e320",
+      "label": "Latest (2026-12-08)",
+      "note": "2026-12-08 の測定結果（shelf ed01e320 · 4.01 bpw Hybrid HC: 1× R9700 統一 pp2048→tg512 実測／2×・4× R9700 は 2026-12-07 pp512→tg256 引き継ぎ）",
+      "role": "latest",
+      "short_label": "Latest"
+    },
+    {
       "commit": "996383a0",
       "date": "2026-12-07",
       "file": "data/snapshots/2026-12-07_996383a0.json",
       "id": "2026-12-07_996383a0",
-      "label": "Latest (2026-12-07)",
-      "note": "2026-12-07 の測定結果（shelf 996383a0）",
-      "role": "latest",
-      "short_label": "Latest"
+      "label": "1日前 (2026-12-07)",
+      "note": "2026-12-07 の測定結果（shelf 996383a0 · pp512→tg256）",
+      "role": "history",
+      "short_label": "1日前"
     }
   ]
 }
