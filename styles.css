@@ -367,6 +367,15 @@ body {
   background: var(--bg-surface-3);
 }
 
+.lang-link {
+  text-decoration: none;
+  color: var(--text-primary);
+}
+
+.lang-link:hover {
+  color: var(--text-primary);
+}
+
 /* Public Preview Banner */
 .preview-banner {
   margin-top: 10px;

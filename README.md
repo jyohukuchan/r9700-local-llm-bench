@@ -2,7 +2,8 @@
 
 AMD Radeon AI PRO R9700（32 GiB, `gfx1201`）におけるローカル LLM 推論エンジン比較および `shelf` 機能検証の静的ベンチマークダッシュボードです。
 
-- **公開サイト**: https://jyohukuchan.github.io/r9700-local-llm-bench/
+- **公開サイト（日本語）**: https://jyohukuchan.github.io/r9700-local-llm-bench/
+- **English Version**: https://jyohukuchan.github.io/r9700-local-llm-bench-en/
 
 ## 掲載内容
 

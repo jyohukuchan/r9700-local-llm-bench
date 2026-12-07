@@ -1,10 +1,227 @@
 (() => {
   "use strict";
 
+  const LANG = "ja";
+
+  const I18N_JA = {
+    kvDeltaKldLabel: "ΔKLD vs 非圧縮KV",
+    kvDeltaKldAxis: "ΔKLD vs 非圧縮 KV（低いほど良好）",
+    kvDeltaKldHint: "0 は非圧縮基準、負値は参照分布との差が小さくなったことを表す",
+    kvKld8kLabel: "8K Code KLD",
+    kvKld8kAxis: "8K Code KLD vs 参照 BF16（低いほど良好）",
+    kvKld8kHint: "↓ 低いほど参照 BF16 出力に近い（重み＋KV 量子化込み）",
+    kvTop1Label: "Top-1 一致率 (%)",
+    kvTop1Axis: "8K Code Top-1 一致率 (%)（高いほど良好）",
+    kvTop1Hint: "↑ 高いほど参照 BF16 と最尤トークン一致率が高い",
+    metricPerUserLabel: "1ユーザーあたり",
+    metricPerUserAxis: "1ユーザーあたり (tok/s/user)",
+    metricPerUserHint: "1ユーザーあたり (tok/s/user) · c=1 値表示",
+    metricPerUserTitle: "1ユーザーあたりの生成速度 (Per-User Throughput · tok/s/user)",
+    metricTotalLabel: "総スループット",
+    metricTotalAxis: "総スループット (tok/s = tok/s/user × c)",
+    metricTotalHint: "総スループット (tok/s = tok/s/user × c) · c=16 値表示",
+    metricTotalTitle: "総スループット (Total Throughput · tok/s = tok/s/user × c)",
+    metricToggleAria: "Decode 表示指標切替",
+    kvFmtHipfireBf16: "FP32（指定名 bf16）",
+    kvFmtRotg4K5V4: "回転量子化（キー5・値4ビット）",
+    kvFmtRotg4K4V4: "回転量子化（キー・値各4ビット）",
+    daysAgo: (d) => `${d}日前`,
+    compareSlotPendingTitle: "日次実測が蓄積すると自動で有効になります",
+    unmeasuredTag: "(未計測)",
+    publicPreviewBanner: (n) =>
+      "公開ビルド表示中",
+    privateSeriesTitle: "非公開系列",
+    profilesSectionTitle: "2. 6 構成スループット（R9700 1× / 2× / 4×）",
+    profilesSectionSub: (vis, tot) =>
+      `Continuous Batching (c=1..16) · 非投機 (AR) / MTP / DFlash2・DFly2 · 表示中 ${vis} / ${tot} 構成`,
+    profilesMetricAria: "6構成スループットの表示指標切替",
+    overlayNone: "重ね比較: なし",
+    overlayList: (names) => `重ね比較: ${names}`,
+    kpiBestC1: "最高 1ユーザーあたり Decode (c=1)",
+    kpiBestC16: "最高総スループット (c=16)",
+    kpiBest128k: "最速 128Ki 長文 Decode (AR)",
+    kpiNoMatch: "該当系列なし",
+    kpiVisibleProfiles: "表示中の構成数",
+    kpiProfilesUnit: (n) => `/ ${n} 構成`,
+    kpiPrivateExcluded: (n) => ` · 非公開 ${n} 件除外`,
+    chartEmptySeries: "選択中のフィルタに一致する系列がありません",
+    profileChartAria: (model, gpu, axis) => `${model} ${gpu} Decode グラフ (${axis})`,
+    peakTotalCallout: "Peak 総スループット (c=16)",
+    peakPerUserCallout: "Peak 1ユーザーあたり (c=1)",
+    legendNoSeries: "系列未選択",
+    longCtxTitle: "長文コンテキスト性能",
+    diffVs: (lbl) => `差分 vs ${lbl}`,
+    cmdTabsAria: "起動コマンド切替",
+    cmdCollapse: "折りたたむ",
+    cmdExpand: "展開",
+    cmdCopy: "コピー",
+    cmdCopied: "コピー済み",
+    cmdToggleTitle: "クリックで展開 / 折りたたみ",
+    kvTierSvgAria: (model, ctx) => `${model} 3階層 KV キャッシュ TTFT 比較 (${ctx})`,
+    kvTierAxisLabel: "TTFT（対数スケール・短いほど高速）",
+    kvTierVsCold: "Cold 比",
+    kvTierCtxHeader: (ctx, p, s, active) =>
+      `${ctx} 共通プリフィックス（${p} tok + 新規 ${s} tok）${active ? " · グラフ表示中" : ""}`,
+    kvTierPrefixAria: "共通プリフィックス長切替",
+    kvTierTableTitle: "階層別ベンチマーク比較（128Ki / 16Ki）",
+    kvTierSuffixNote: (s) => `末尾 +${s} tok 新規質問`,
+    thTier: "階層",
+    thEffPrefill: "実効 Prefill (tok/s)",
+    thSpeedupVsCold: "Cold 比倍率",
+    thRestoreBw: "復元帯域 (GB/s)",
+    thParity: "パリティ",
+    kvTierCmdTitle: "起動例（KV_TIER_BENCH は階層化測定ツールのパス）",
+    kvTierSectionTitle: "3. KV キャッシュ階層化（VRAM / RAM / NVMe SSD）",
+    kvTierSectionSub: "共通プリフィックス 16Ki / 128Ki 再利用時の TTFT 短縮・復元帯域・出力パリティ検証",
+    recomputeDash: "— (再計算)",
+    ttEffPrefill: (v) => `実効 Prefill: ${v} tok/s`,
+    ttRestoreBw: (v) => `復元帯域: ${v}`,
+    ttParity: (exact) => `パリティ: ${exact ? "EXACT 一致" : "DIFF"}`,
+    mtaParetoAria: (model) => `${model} マルチターン・エージェント負荷 パレート図`,
+    mtaParetoHint: "↗ 右上ほど高スループット・高体感",
+    mtaTtftLegendP50: "上段: P50 TTFT",
+    mtaTtftLegendP90: "下段: P90 TTFT（テール遅延）",
+    mtaTtftAria: (model) => `${model} マルチターン・エージェント負荷 P50 / P90 TTFT 比較`,
+    mtaTtftAxisLabel: "P50 / P90 TTFT（対数スケール・短いほど高速）",
+    mtaViewAria: "マルチターン・エージェント負荷グラフ切替",
+    mtaViewPareto: "パレート図",
+    mtaViewTtft: "P50 / P90 TTFT 比較",
+    mtaDisclaimer: "長文コーディングエージェント型の高 KV 再利用パターンを模擬した自作マルチターン合成負荷。",
+    mtaTableTitle: (ov) => `マルチターン・エージェント負荷比較（VRAM 溢れ ${ov}× 条件）`,
+    mtaFourModes: "4 モード比較",
+    thMode: "モード",
+    thTotalTps: "総スループット (tok/s)",
+    thP90Interact: "P90 体感 (tok/s/u)",
+    thHitRate: "ヒット率 (L1/L2/L3)",
+    thRecomputeAvoided: "再 Prefill 回避",
+    mtaPremiseTitle: "ワークロード / ハードウェア前提",
+    mtaCmdTitle: "起動例（MULTI_TURN_BENCH は合成負荷測定ツールのパス）",
+    mtaCmdAria: "マルチターン・エージェント負荷 起動コマンド切替",
+    mtaSectionTitle: "4. マルチターン・エージェント負荷（12 sessions × 8 turns）",
+    mtaSectionSub: "Multi-Turn Agent Workload · 長文コーディングエージェント型の高 KV 再利用パターンを模擬した自作マルチターン合成負荷",
+    ttTotalTps: (lbl) => `総スループット (${lbl})`,
+    ttP90Interact: (v) => `P90 体感: ${v} tok/s/user`,
+    ttRecomputeAvoided: (v) => `再Prefill回避: ${v}%`,
+    engDecodeSvgAria: (model, axis) => `${model} 推論エンジン Decode 比較 (${axis})`,
+    engScatterAria: (model) => `${model} モデルVRAM (KV除) 対 KLD 散布図（パレートフロンティア付き）`,
+    engScatterYAxis: "KLD vs 公式 BF16（下ほど高精度）",
+    engScatterHint: "↙ 左下ほど優秀（省 VRAM・高精度）",
+    engScatterXAxis: "モデルVRAM (KV除) [GiB]（左ほど省 VRAM）",
+    serialQueueShort: "直列キュー",
+    serialQueueDetected: "直列キュー検知",
+    effParallelism: (v) => `実効並列度 ${v}×`,
+    tipModelVram: (v) => `KV 除外実測モデル+ランタイム VRAM: ${v} GiB`,
+    tipHostOffload: (t) => `ホスト RAM オフロード: ${t}`,
+    tipHostRss: (v) => `ホスト RSS: ${v} GiB`,
+    tipKvAvailVram: (v) => `32 GiB R9700 上で KV プールへ確保可能な VRAM: ${v} GiB`,
+    tipSpeedKvFmt: (t) => `速度計測時の KV 形式: ${t}`,
+    engC16TotalCol: "c=16 総スループット (tok/s)",
+    engParetoTitle: "モデルVRAM (KV除) 対 KLD vs 公式 BF16（省 VRAM・高精度パレート散布図）",
+    engParetoSub: (n, chain) => `左下ほど省 VRAM かつ高精度。点線は非劣解 ${n} 系列（${chain}）を結ぶパレートフロンティアです。`,
+    engParetoLegendAria: "パレート散布図の凡例",
+    engParetoFrontier: "パレートフロンティア",
+    engParetoOptimal: "パレート最適点",
+    refBadge: (r) => `基準: ${r}`,
+    engCardTitle: (model, n) => `${model} — ${n} 系列比較（6 エンジン）`,
+    shelfTotalCallout: "shelf 総スループット (c=16)",
+    shelfPerUserCallout: "shelf 1ユーザーあたり (c=1)",
+    engSummaryClosed: (n) => `エンジン別サマリー表を表示（${n}系列）`,
+    engSummaryOpen: (n) => `エンジン別サマリー表を折りたたむ（${n}系列）`,
+    engSummaryMeta: "モデルVRAM (KV除) / KV確保可能VRAM / KLD / Top-1 / 速度 · 32 GiB R9700 実測",
+    thEngine: "エンジン",
+    thQuant: "量子化 (1種)",
+    thModelVram: "モデルVRAM (KV除)",
+    thModelVramTitle: "KV キャッシュを除いた実モデル重み＋ランタイム＋HIP コンテキスト VRAM 消費量",
+    thKvAvailVram: "KV確保可能VRAM",
+    thKvAvailVramTitle: "32 GiB R9700 上で KV キャッシュプールへ実際に確保可能な VRAM 容量（表示値は測定時の起動構成に依存）",
+    thKldVsBf16: "BF16 比 KLD",
+    engCmdSummary: (n, name) => `起動コマンド詳細（${n} 系列: ${name} 選択中）`,
+    engCmdTabsAria: "推論エンジン起動コマンド切替",
+    engCmdNone: "起動コマンドの記録なし",
+    kvqEmptyEngines: "表示する推論エンジンを 1 つ以上選択してください",
+    kvqZeroLabel: "ΔKLD = 0 (非圧縮 KV 基準)",
+    kvqChartAria: (model, metric) => `${model} KV 量子化 実効 bpw 対 ${metric} グラフ`,
+    kvqXAxis: "KV 要素あたりの実効ビット数 (bpw)",
+    kvqTtEffBpw: (bpw, kb) => `実効 ${bpw} bpw · ${kb}`,
+    kvqUncompressedTag: "非圧縮基準",
+    kvqQuantizedTag: "量子化 KV",
+    kvqTtTitle: (bpw, n) => `KV 量子化精度 · ${bpw} bpw${n > 1 ? ` (${n}件)` : ""}`,
+    rangeSep: "〜",
+    kvqChipLockedTitle: "最低 1 系列は表示を維持します",
+    kvqChipToggleTitle: (name, active) => `${name} をグラフに${active ? "非表示" : "表示"}`,
+    rowCountAll: (n) => `${n}行`,
+    rowCountFiltered: (f, n) => `${f} / ${n}行`,
+    accOnlyBadge: "速度なし・精度専用",
+    compareRefBadge: (r) => `対比: ${r}`,
+    kvqCardTitle: (model) => `KV キャッシュ量子化精度比較 — ${model}`,
+    kvqChartTitle: "実効 KV ビット幅 (bpw) 対 精度カーブ",
+    kvqChartSub:
+      "横軸は形式別の容量から求めた推定値（非圧縮時のビット幅 × 対象形式のバイト数 ÷ 同じエンジンの非圧縮時のバイト数）。hipfire は bf16 指定でも K/V を FP32 で保存するため基準は32ビット、他は16ビットです。選択中のエンジンに合わせて X・Y 軸レンジを自動調整します。",
+    kvqMetricAria: "KV 精度グラフ縦軸指標切替",
+    kvqEngineLabel: "表示エンジン",
+    kvqPresetAria: "表示エンジンのクイック切替",
+    kvqPresetDefault: "既定 (3社)",
+    kvqPresetAll: "すべて",
+    kvqEngineStatus: (sel, tot, range) => `表示中 ${sel} / ${tot} 系列 · ${range}`,
+    kvqEngineChipsAria: "KV 精度グラフ表示エンジン選択",
+    detailTableClosed: (c) => `詳細テーブルを表示（${c}）`,
+    detailTableOpen: (c) => `詳細テーブルを折りたたむ（${c}）`,
+    kvqTableMeta: (n) => `全 ${n} エンジン · 8K Code KLD / Top-1 / ΔKLD / 短文6課題`,
+    kvqFilterAria: "KV 精度テーブル エンジンフィルタ",
+    kvqSortAria: "KV 精度並び替え",
+    sortByEngine: "エンジン別",
+    sortByKld: "低 KLD 順",
+    sortBySize: "省容量順",
+    showingConfigs: (f, n) => `表示 ${f} / ${n} 構成`,
+    thKvFormat: "KV 形式",
+    thEffBpw: "実効 bpw",
+    thEffBpwTitle: "同じエンジンの非圧縮形式を基準にした実効ビット幅（スケール等の付帯メタデータ込み）と 1 トークンあたり容量",
+    th8kKld: "8K コード KLD",
+    th8kTop1: "8K コード Top-1 (%)",
+    thDeltaKldUncomp: "非圧縮 KV 比 ΔKLD",
+    thCore6Kld: "短文6課題 KLD",
+    pleBaselineTag: "基準 PLE",
+    pleCardTitle: (model) => `PLE / N-gram 量子化精度比較 — ${model}`,
+    pleTableMeta: (n) => `全 ${n} エンジン · テーブル容量 (GiB) / KLD / Top-1 / ΔKLD`,
+    pleFilterAria: "PLE 精度エンジンフィルタ",
+    pleSortAria: "PLE 精度並び替え",
+    showingFormats: (f, n) => `表示 ${f} / ${n} 形式`,
+    thPleFormat: "PLE 形式",
+    thTableSize: "テーブル容量 (GiB)",
+    thTop1Pct: "Top-1 一致率 (%)",
+    thDeltaKldBasePle: "基準 PLE 比 ΔKLD",
+    engSectionTitle: "1. 推論エンジン比較 &amp; 量子化精度検証（1× R9700 · 32 GiB）",
+    engSectionSub: "精度は BF16 参照モデルの出力分布と比較。速度と VRAM は測定構成ごとに掲載しています。",
+    engMetricAria: "推論エンジン比較の表示指標切替",
+    ttModelVramShort: (v) => `モデルVRAM ${v} GiB`,
+    ttKvAvailShort: (v) => `KV確保可能 ${v} GiB`,
+    ttEngCompareTitle: (model, n, lbl) => `${model} · ${n} 系列比較 (${lbl})`,
+    noneText: "なし",
+    paretoOptimalBadge: "パレート最適",
+    paretoDominatedBadge: "パレート外",
+    ttQuantLabel: "量子化:",
+    ttModelVramLabel: "モデルVRAM (KV除):",
+    ttKvAvailLabel: "KV確保可能VRAM:",
+    ttHostOffloadLabel: "ホスト RAM オフロード:",
+    ttTop1Label: "Top-1 一致率:",
+    ttParetoOnFrontier: "パレートフロンティア上（省 VRAM と高精度の非劣解）",
+    ttParetoDominated: "他の系列に省 VRAM・精度の両面で支配されています",
+    emptyProfiles: "選択したフィルタ条件に一致するプロファイルがありません。",
+    ttMeanAccept: (v) => ` · 平均採用トークン数 ${v}`,
+    errManifestLoad: (st) => `manifest.json 読み込み失敗 (HTTP ${st})`,
+    errInvalidSnapFile: "スナップショットのファイル名が不正です",
+    errSnapLoad: (file, st) => `${file} 読み込み失敗 (HTTP ${st})`,
+    prototypeBadgeFallback: "試作・ダミーデータ表示中",
+    errDataLoadTitle: "データの読み込みに失敗しました",
+    errDataLoadHint: "HTTP サーバー経由でアクセスしているか確認してください。"
+  };
+
+  const I18N = I18N_JA;
+
   const CONCURRENCIES = [1, 2, 4, 8, 16];
   const COMPARE_DAY_SLOTS = [1, 2, 4, 6];
   // Distinct patterns per daily comparison slot:
-  // 1日前 (long dash), 2日前 (medium dash), 4日前 (dotted), 6日前 (dash-dot)
+  // 1d ago (long dash), 2d ago (medium dash), 4d ago (dotted), 6d ago (dash-dot)
   const OVERLAY_CHART_STYLES = [
     { dash: "14 5", opacity: 0.84 },
     { dash: "7 5", opacity: 0.72 },
@@ -51,9 +268,9 @@
   const KV_ACC_METRIC_META = {
     delta_kld: {
       id: "delta_kld",
-      label: "ΔKLD vs 非圧縮KV",
-      axisLabel: "ΔKLD vs 非圧縮 KV（低いほど良好）",
-      hint: "0 は非圧縮基準、負値は参照分布との差が小さくなったことを表す",
+      label: I18N.kvDeltaKldLabel,
+      axisLabel: I18N.kvDeltaKldAxis,
+      hint: I18N.kvDeltaKldHint,
       lowerIsBetter: true,
       getVal: (r) => r.delta_kld_vs_uncompressed,
       fmtTick: (v) => `${v >= 0 ? "+" : ""}${v.toFixed(4)}`,
@@ -61,9 +278,9 @@
     },
     kld_8k: {
       id: "kld_8k",
-      label: "8K Code KLD",
-      axisLabel: "8K Code KLD vs 参照 BF16（低いほど良好）",
-      hint: "↓ 低いほど参照 BF16 出力に近い（重み＋KV 量子化込み）",
+      label: I18N.kvKld8kLabel,
+      axisLabel: I18N.kvKld8kAxis,
+      hint: I18N.kvKld8kHint,
       lowerIsBetter: true,
       getVal: (r) => r.kld_8k_code,
       fmtTick: (v) => v.toFixed(4),
@@ -71,9 +288,9 @@
     },
     top1_pct: {
       id: "top1_pct",
-      label: "Top-1 一致率 (%)",
-      axisLabel: "8K Code Top-1 一致率 (%)（高いほど良好）",
-      hint: "↑ 高いほど参照 BF16 と最尤トークン一致率が高い",
+      label: I18N.kvTop1Label,
+      axisLabel: I18N.kvTop1Axis,
+      hint: I18N.kvTop1Hint,
       lowerIsBetter: false,
       getVal: (r) => r.top1_8k_code_pct,
       fmtTick: (v) => `${v.toFixed(1)}%`,
@@ -107,21 +324,21 @@
   const METRIC_META = {
     per_user: {
       id: "per_user",
-      label: "1ユーザーあたり",
+      label: I18N.metricPerUserLabel,
       shortUnit: "tok/s/user",
-      axisLabel: "1ユーザーあたり (tok/s/user)",
+      axisLabel: I18N.metricPerUserAxis,
       englishLabel: "Per-User Throughput",
       formulaNote: "Per-User Throughput (tok/s/user)",
-      hint: "1ユーザーあたり (tok/s/user) · c=1 値表示"
+      hint: I18N.metricPerUserHint
     },
     total: {
       id: "total",
-      label: "総スループット",
+      label: I18N.metricTotalLabel,
       shortUnit: "tok/s",
-      axisLabel: "総スループット (tok/s = tok/s/user × c)",
+      axisLabel: I18N.metricTotalAxis,
       englishLabel: "Total Throughput (tok/s/user × c)",
       formulaNote: "Total Throughput = tok/s/user × c",
-      hint: "総スループット (tok/s = tok/s/user × c) · c=16 値表示"
+      hint: I18N.metricTotalHint
     }
   };
 
@@ -202,9 +419,9 @@
   }
 
   function kvFormatLabel(format, engine) {
-    if (engine === "hipfire" && format === "bf16") return "FP32（指定名 bf16）";
-    if (format === "rotg4:k5v4") return "回転量子化（キー5・値4ビット）";
-    if (typeof format === "string" && /^(rotg4)(:k4v4(:s0)?)?$/.test(format)) return "回転量子化（キー・値各4ビット）";
+    if (engine === "hipfire" && format === "bf16") return I18N.kvFmtHipfireBf16;
+    if (format === "rotg4:k5v4") return I18N.kvFmtRotg4K5V4;
+    if (typeof format === "string" && /^(rotg4)(:k4v4(:s0)?)?$/.test(format)) return I18N.kvFmtRotg4K4V4;
     return format || "—";
   }
 
@@ -344,17 +561,17 @@
     return metric === "total" ? METRIC_META.total : METRIC_META.per_user;
   }
 
-  function renderMetricToggleHtml(ariaLabel = "Decode 表示指標切替") {
+  function renderMetricToggleHtml(ariaLabel = I18N.metricToggleAria) {
     const isPerUser = state.metric !== "total";
     const isTotal = state.metric === "total";
     return `
       <div class="segmented-control metric-segmented" data-metric-toggle role="group" aria-label="${escapeHtml(ariaLabel)}">
-        <button type="button" class="seg-btn ${isPerUser ? "active" : ""}" data-metric="per_user" aria-pressed="${isPerUser}" title="1ユーザーあたりの生成速度 (Per-User Throughput · tok/s/user)">
-          <span>1ユーザーあたり</span>
+        <button type="button" class="seg-btn ${isPerUser ? "active" : ""}" data-metric="per_user" aria-pressed="${isPerUser}" title="${escapeHtml(I18N.metricPerUserTitle)}">
+          <span>${escapeHtml(I18N.metricPerUserLabel)}</span>
           <span class="seg-unit">(tok/s/user)</span>
         </button>
-        <button type="button" class="seg-btn ${isTotal ? "active" : ""}" data-metric="total" aria-pressed="${isTotal}" title="総スループット (Total Throughput · tok/s = tok/s/user × c)">
-          <span>総スループット</span>
+        <button type="button" class="seg-btn ${isTotal ? "active" : ""}" data-metric="total" aria-pressed="${isTotal}" title="${escapeHtml(I18N.metricTotalTitle)}">
+          <span>${escapeHtml(I18N.metricTotalLabel)}</span>
           <span class="seg-unit">(tok/s)</span>
         </button>
       </div>
@@ -550,7 +767,7 @@
           }) || null;
       }
       if (!matched) {
-        const expectedShort = `${days}日前`;
+        const expectedShort = I18N.daysAgo(days);
         matched =
           candidates.find((s) => {
             if (usedIds.has(s.id)) return false;
@@ -668,7 +885,8 @@
       if (slot.snap) {
         const snap = slot.snap;
         const checked = state.selectedOverlayIds.has(snap.id);
-        const displayLabel = snap.date ? `${slot.days}日前 (${snap.date})` : (snap.label || `${slot.days}日前`);
+        const relLabel = I18N.daysAgo(slot.days);
+        const displayLabel = snap.date ? `${relLabel} (${snap.date})` : (snap.label || relLabel);
         parts.push(`
           <label class="snap-pill overlay ${checked ? "selected" : ""}" data-compare-slot="${slot.days}" title="${escapeHtml(snap.note || "")}">
             <input type="checkbox" data-overlay-id="${escapeHtml(snap.id)}" ${checked ? "checked" : ""} />
@@ -681,12 +899,12 @@
         `);
       } else {
         parts.push(`
-          <label class="snap-pill overlay disabled" data-compare-slot="${slot.days}" aria-disabled="true" title="日次実測が蓄積すると自動で有効になります">
+          <label class="snap-pill overlay disabled" data-compare-slot="${slot.days}" aria-disabled="true" title="${escapeHtml(I18N.compareSlotPendingTitle)}">
             <input type="checkbox" disabled tabindex="-1" aria-disabled="true" />
             <svg class="line-sample" viewBox="0 0 26 8" aria-hidden="true">
               <line x1="1" y1="4" x2="25" y2="4" stroke="var(--text-muted)" stroke-width="2" stroke-dasharray="${chipDash}" opacity="0.55" />
             </svg>
-            <span>${slot.days}日前 <span class="snap-unmeasured">(未計測)</span></span>
+            <span>${escapeHtml(I18N.daysAgo(slot.days))} <span class="snap-unmeasured">${escapeHtml(I18N.unmeasuredTag)}</span></span>
           </label>
         `);
       }
@@ -722,8 +940,7 @@
     if (dom.publicPreviewBanner) {
       dom.publicPreviewBanner.hidden = !state.publicPreview;
       if (state.publicPreview && dom.publicPreviewText) {
-        dom.publicPreviewText.textContent =
-          `公開ビルド表示中`;
+        dom.publicPreviewText.textContent = I18N.publicPreviewBanner(hiddenCount);
       }
     }
     return hiddenCount;
@@ -734,11 +951,11 @@
     const metricMeta = getMetricMeta();
     dom.profilesSectionHead.innerHTML = `
       <div class="section-head-text">
-        <h2 class="kv-section-title">2. 6 構成スループット（R9700 1× / 2× / 4×）</h2>
-        <span class="kv-section-sub">Continuous Batching (c=1..16) · 非投機 (AR) / MTP / DFlash2・DFly2 · 表示中 ${visibleCount} / ${totalCount} 構成</span>
+        <h2 class="kv-section-title">${escapeHtml(I18N.profilesSectionTitle)}</h2>
+        <span class="kv-section-sub">${escapeHtml(I18N.profilesSectionSub(visibleCount, totalCount))}</span>
       </div>
       <div class="section-metric-control">
-        ${renderMetricToggleHtml("6構成スループットの表示指標切替")}
+        ${renderMetricToggleHtml(I18N.profilesMetricAria)}
         <span class="section-metric-formula">${escapeHtml(metricMeta.formulaNote)}</span>
       </div>
     `;
@@ -770,30 +987,30 @@
     const overlayIds = getOrderedSelectedOverlayIds();
     const compareText =
       overlayIds.length === 0
-        ? "重ね比較: なし"
-        : `重ね比較: ${overlayIds.map((id) => getSnapshotMeta(id)?.short_label || id).join(" / ")}`;
+        ? I18N.overlayNone
+        : I18N.overlayList(overlayIds.map((id) => getSnapshotMeta(id)?.short_label || id).join(" / "));
 
     dom.summaryStrip.innerHTML = `
       <div class="kpi-tile ${state.metric === "per_user" ? "metric-active" : ""}">
-        <span class="kpi-label">最高 1ユーザーあたり Decode (c=1)</span>
+        <span class="kpi-label">${escapeHtml(I18N.kpiBestC1)}</span>
         <div class="kpi-value-row tabular">
           <span class="kpi-value">${bestC1.val > 0 ? formatNum(bestC1.val, 1) : "—"}</span>
           <span class="kpi-unit">tok/s/user</span>
         </div>
-        <span class="kpi-sub">${escapeHtml(bestC1.series ? `${bestC1.series} · ${bestC1.label}` : "該当系列なし")}</span>
+        <span class="kpi-sub">${escapeHtml(bestC1.series ? `${bestC1.series} · ${bestC1.label}` : I18N.kpiNoMatch)}</span>
       </div>
 
       <div class="kpi-tile ${state.metric === "total" ? "metric-active" : ""}">
-        <span class="kpi-label">最高総スループット (c=16)</span>
+        <span class="kpi-label">${escapeHtml(I18N.kpiBestC16)}</span>
         <div class="kpi-value-row tabular">
           <span class="kpi-value">${bestC16Total.val > 0 ? formatNum(bestC16Total.val, 1) : "—"}</span>
           <span class="kpi-unit">tok/s</span>
         </div>
-        <span class="kpi-sub">${escapeHtml(bestC16Total.series ? `${bestC16Total.series} · ${bestC16Total.label}` : "該当系列なし")}</span>
+        <span class="kpi-sub">${escapeHtml(bestC16Total.series ? `${bestC16Total.series} · ${bestC16Total.label}` : I18N.kpiNoMatch)}</span>
       </div>
 
       <div class="kpi-tile">
-        <span class="kpi-label">最速 128Ki 長文 Decode (AR)</span>
+        <span class="kpi-label">${escapeHtml(I18N.kpiBest128k)}</span>
         <div class="kpi-value-row tabular">
           <span class="kpi-value">${best128k.val > 0 ? formatNum(best128k.val, 1) : "—"}</span>
           <span class="kpi-unit">tok/s</span>
@@ -802,12 +1019,12 @@
       </div>
 
       <div class="kpi-tile">
-        <span class="kpi-label">表示中の構成数</span>
+        <span class="kpi-label">${escapeHtml(I18N.kpiVisibleProfiles)}</span>
         <div class="kpi-value-row tabular">
           <span class="kpi-value">${visibleProfiles.length}</span>
-          <span class="kpi-unit">/ ${state.snapshotsById.get(state.baseSnapshotId)?.profiles?.length || 0} 構成</span>
+          <span class="kpi-unit">${escapeHtml(I18N.kpiProfilesUnit(state.snapshotsById.get(state.baseSnapshotId)?.profiles?.length || 0))}</span>
         </div>
-        <span class="kpi-sub">${escapeHtml(compareText)}${state.publicPreview ? ` · 非公開 ${hiddenPrivateCount} 件除外` : ""}</span>
+        <span class="kpi-sub">${escapeHtml(compareText)}${state.publicPreview ? escapeHtml(I18N.kpiPrivateExcluded(hiddenPrivateCount)) : ""}</span>
       </div>
     `;
   }
@@ -890,7 +1107,7 @@
 
   function buildChartSvg(profile, visibleSeries, overlayIds) {
     if (!visibleSeries.length) {
-      return `<div class="chart-empty">選択中のフィルタに一致する系列がありません</div>`;
+      return `<div class="chart-empty">${escapeHtml(I18N.chartEmptySeries)}</div>`;
     }
 
     // Height:Width = 3:4 (4:3 landscape chart)
@@ -1015,7 +1232,7 @@
     const metricMeta = getMetricMeta();
 
     return `
-      <svg class="chart-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${escapeHtml(profile.model)} ${escapeHtml(profile.gpu_label)} Decode グラフ (${escapeHtml(metricMeta.axisLabel)})">
+      <svg class="chart-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${escapeHtml(I18N.profileChartAria(profile.model, profile.gpu_label, metricMeta.axisLabel))}">
         <text x="${pad.left}" y="20" class="chart-tick-label">${escapeHtml(metricMeta.axisLabel)}</text>
         <text x="${W - pad.right}" y="20" text-anchor="end" class="chart-metric-sub">${escapeHtml(metricMeta.englishLabel)}</text>
         ${gridLines.join("")}
@@ -1063,7 +1280,7 @@
         const markerCls =
           s.group === "ar" ? "marker-ar" : s.group === "mtp" ? "marker-mtp" : "marker-dflash";
         const valAtRef = getSeriesValue(s, targetC, state.metric);
-        const privateTag = s.public === false ? `<span class="private-tag" title="非公開系列">Local only</span>` : "";
+        const privateTag = s.public === false ? `<span class="private-tag" title="${escapeHtml(I18N.privateSeriesTitle)}">Local only</span>` : "";
         return `
           <span class="legend-item">
             <span class="marker-swatch ${markerCls}" aria-hidden="true"></span>
@@ -1152,7 +1369,7 @@
           </div>
 
           <div class="card-callout">
-            <div class="callout-label">${state.metric === "total" ? "Peak 総スループット (c=16)" : "Peak 1ユーザーあたり (c=1)"}</div>
+            <div class="callout-label">${escapeHtml(state.metric === "total" ? I18N.peakTotalCallout : I18N.peakPerUserCallout)}</div>
             <div class="callout-value tabular">${peakVal !== null ? formatNum(peakVal, 1) : "—"}</div>
             <div class="callout-sub">
               <span>${escapeHtml(peakSeries ? `${peakSeries.label} · ${metricMeta.shortUnit}` : "—")}</span>
@@ -1162,7 +1379,7 @@
         </div>
 
         <div class="card-legend">
-          <div class="legend-series-list">${legendItems || `<span class="legend-val">系列未選択</span>`}</div>
+          <div class="legend-series-list">${legendItems || `<span class="legend-val">${escapeHtml(I18N.legendNoSeries)}</span>`}</div>
           <span class="legend-axis-hint">${escapeHtml(metricMeta.hint)}</span>
         </div>
 
@@ -1191,9 +1408,9 @@
 
         <div class="longctx-section">
           <div class="section-micro-head">
-            <span class="section-micro-title">長文コンテキスト性能</span>
+            <span class="section-micro-title">${escapeHtml(I18N.longCtxTitle)}</span>
             <span class="section-micro-note">
-              AR · c=1${primaryCompareMeta ? ` · 差分 vs ${escapeHtml(primaryCompareMeta.short_label)}` : ""}
+              AR · c=1${primaryCompareMeta ? ` · ${escapeHtml(I18N.diffVs(primaryCompareMeta.short_label))}` : ""}
             </span>
           </div>
           <table class="longctx-table">
@@ -1212,19 +1429,19 @@
 
         <div class="cmd-footer">
           <div class="cmd-top">
-            <div class="cmd-tabs" role="group" aria-label="起動コマンド切替">
+            <div class="cmd-tabs" role="group" aria-label="${escapeHtml(I18N.cmdTabsAria)}">
               ${cmdTabsHtml}
             </div>
             <div class="cmd-actions">
               <button type="button" class="cmd-btn" data-toggle-cmd="${escapeHtml(profile.id)}">
-                ${isExpanded ? "折りたたむ" : "展開"}
+                ${escapeHtml(isExpanded ? I18N.cmdCollapse : I18N.cmdExpand)}
               </button>
               <button type="button" class="cmd-btn" data-copy-cmd="${escapeHtml(profile.id)}">
-                コピー
+                ${escapeHtml(I18N.cmdCopy)}
               </button>
             </div>
           </div>
-          <div class="cmd-box ${isExpanded ? "expanded" : ""}" data-cmd-text="${escapeHtml(profile.id)}" title="クリックで展開 / 折りたたみ">
+          <div class="cmd-box ${isExpanded ? "expanded" : ""}" data-cmd-text="${escapeHtml(profile.id)}" title="${escapeHtml(I18N.cmdToggleTitle)}">
             ${escapeHtml(activeCmdObj?.command || "")}
           </div>
         </div>
@@ -1319,10 +1536,10 @@
       .join("");
 
     return `
-      <svg class="kv-bar-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${escapeHtml(card.model)} 3階層 KV キャッシュ TTFT 比較 (${escapeHtml(ctxObj.ctx)})">
-        <text x="${pad.left}" y="17" class="kv-bar-axis-label">TTFT（対数スケール・短いほど高速）</text>
+      <svg class="kv-bar-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${escapeHtml(I18N.kvTierSvgAria(card.model, ctxObj.ctx))}">
+        <text x="${pad.left}" y="17" class="kv-bar-axis-label">${escapeHtml(I18N.kvTierAxisLabel)}</text>
         <text x="${(W - pad.right + 12).toFixed(1)}" y="17" class="kv-bar-axis-label">TTFT</text>
-        <text x="${(W - 8).toFixed(1)}" y="17" text-anchor="end" class="kv-bar-axis-label">Cold 比</text>
+        <text x="${(W - 8).toFixed(1)}" y="17" text-anchor="end" class="kv-bar-axis-label">${escapeHtml(I18N.kvTierVsCold)}</text>
         ${gridSvg}
         <line x1="${pad.left}" y1="${pad.top}" x2="${pad.left}" y2="${H - pad.bottom}" class="chart-axis" />
         ${rowsSvg}
@@ -1351,7 +1568,7 @@
         const headerRow = `
           <tr class="kv-ctx-divider ${isActive ? "active-ctx" : ""}">
             <td colspan="6">
-              ${escapeHtml(ctxObj.ctx)} 共通プリフィックス（${formatInt(ctxObj.prefix_tokens)} tok + 新規 ${formatInt(ctxObj.suffix_tokens)} tok）${isActive ? " · グラフ表示中" : ""}
+              ${escapeHtml(I18N.kvTierCtxHeader(ctxObj.ctx, formatInt(ctxObj.prefix_tokens), formatInt(ctxObj.suffix_tokens), isActive))}
             </td>
           </tr>
         `;
@@ -1435,7 +1652,7 @@
           </div>
 
           <div class="kv-header-right">
-            <div class="segmented-control" role="group" aria-label="共通プリフィックス長切替">
+            <div class="segmented-control" role="group" aria-label="${escapeHtml(I18N.kvTierPrefixAria)}">
               <button type="button" class="seg-btn ${activeCtxObj?.ctx === "128Ki" ? "active" : ""}" data-kv-switch-card="${escapeHtml(card.id)}" data-kv-switch-ctx="128Ki" aria-pressed="${activeCtxObj?.ctx === "128Ki"}">128Ki</button>
               <button type="button" class="seg-btn ${activeCtxObj?.ctx === "16Ki" ? "active" : ""}" data-kv-switch-card="${escapeHtml(card.id)}" data-kv-switch-ctx="16Ki" aria-pressed="${activeCtxObj?.ctx === "16Ki"}">16Ki</button>
             </div>
@@ -1456,21 +1673,21 @@
 
         <div class="kv-table-section">
           <div class="section-micro-head">
-            <span class="section-micro-title">階層別ベンチマーク比較（128Ki / 16Ki）</span>
+            <span class="section-micro-title">${escapeHtml(I18N.kvTierTableTitle)}</span>
             <span class="section-micro-note">
-              末尾 +${formatInt(card.suffix_tokens || 128)} tok 新規質問${primaryCompareMeta ? ` · 差分 vs ${escapeHtml(primaryCompareMeta.short_label)}` : ""}
+              ${escapeHtml(I18N.kvTierSuffixNote(formatInt(card.suffix_tokens || 128)))}${primaryCompareMeta ? ` · ${escapeHtml(I18N.diffVs(primaryCompareMeta.short_label))}` : ""}
             </span>
           </div>
           <div class="kv-table-scroll">
             <table class="kv-tier-table">
               <thead>
                 <tr>
-                  <th>階層</th>
+                  <th>${escapeHtml(I18N.thTier)}</th>
                   <th>TTFT</th>
-                  <th>実効 Prefill (tok/s)</th>
-                  <th>Cold 比倍率</th>
-                  <th>復元帯域 (GB/s)</th>
-                  <th>パリティ</th>
+                  <th>${escapeHtml(I18N.thEffPrefill)}</th>
+                  <th>${escapeHtml(I18N.thSpeedupVsCold)}</th>
+                  <th>${escapeHtml(I18N.thRestoreBw)}</th>
+                  <th>${escapeHtml(I18N.thParity)}</th>
                 </tr>
               </thead>
               <tbody>
@@ -1482,17 +1699,17 @@
 
         <div class="cmd-footer">
           <div class="cmd-top">
-            <span class="section-micro-title">起動例（KV_TIER_BENCH は階層化測定ツールのパス）</span>
+            <span class="section-micro-title">${escapeHtml(I18N.kvTierCmdTitle)}</span>
             <div class="cmd-actions">
               <button type="button" class="cmd-btn" data-toggle-kv-cmd="${escapeHtml(card.id)}">
-                ${isExpanded ? "折りたたむ" : "展開"}
+                ${escapeHtml(isExpanded ? I18N.cmdCollapse : I18N.cmdExpand)}
               </button>
               <button type="button" class="cmd-btn" data-copy-kv-cmd="${escapeHtml(card.id)}">
-                コピー
+                ${escapeHtml(I18N.cmdCopy)}
               </button>
             </div>
           </div>
-          <div class="cmd-box ${isExpanded ? "expanded" : ""}" data-kv-cmd-text="${escapeHtml(card.id)}" title="クリックで展開 / 折りたたみ">
+          <div class="cmd-box ${isExpanded ? "expanded" : ""}" data-kv-cmd-text="${escapeHtml(card.id)}" title="${escapeHtml(I18N.cmdToggleTitle)}">
             ${escapeHtml(card.command || "")}
           </div>
         </div>
@@ -1516,8 +1733,8 @@
     dom.kvTieringSection.hidden = false;
     dom.kvTieringSection.innerHTML = `
       <div class="kv-section-head">
-        <h2 class="kv-section-title">3. KV キャッシュ階層化（VRAM / RAM / NVMe SSD）</h2>
-        <span class="kv-section-sub">共通プリフィックス 16Ki / 128Ki 再利用時の TTFT 短縮・復元帯域・出力パリティ検証</span>
+        <h2 class="kv-section-title">${escapeHtml(I18N.kvTierSectionTitle)}</h2>
+        <span class="kv-section-sub">${escapeHtml(I18N.kvTierSectionSub)}</span>
       </div>
       ${items.map((card) => renderKvTierCard(card, overlayIds)).join("")}
     `;
@@ -1552,7 +1769,7 @@
       })
       .join("");
 
-    const bwText = typeof row.restore_gb_s === "number" ? `${formatNum(row.restore_gb_s, 1)} GB/s` : "— (再計算)";
+    const bwText = typeof row.restore_gb_s === "number" ? `${formatNum(row.restore_gb_s, 1)} GB/s` : I18N.recomputeDash;
 
     dom.tooltip.innerHTML = `
       <div class="tt-header">
@@ -1568,11 +1785,11 @@
           <span class="tt-series-val tabular">${escapeHtml(formatTtft(row.ttft_ms))} (${formatNum(row.speedup_vs_cold, 1)}×)</span>
         </div>
         <div class="tt-series-secondary tabular">
-          <span>実効 Prefill: ${formatInt(row.effective_prefill_tps)} tok/s</span>
-          <span>復元帯域: ${escapeHtml(bwText)}</span>
+          <span>${escapeHtml(I18N.ttEffPrefill(formatInt(row.effective_prefill_tps)))}</span>
+          <span>${escapeHtml(I18N.ttRestoreBw(bwText))}</span>
         </div>
         <div class="tt-series-secondary tabular">
-          <span>パリティ: ${row.parity_exact ? "EXACT 一致" : "DIFF"}</span>
+          <span>${escapeHtml(I18N.ttParity(row.parity_exact))}</span>
           <span>${escapeHtml(baseMeta?.date || "")}</span>
         </div>
         ${compareRows}
@@ -1715,9 +1932,9 @@
       .join("");
 
     return `
-      <svg class="chart-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${escapeHtml(card.model)} マルチターン・エージェント負荷 パレート図">
+      <svg class="chart-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${escapeHtml(I18N.mtaParetoAria(card.model))}">
         <text x="${pad.left}" y="22" class="chart-tick-label">Total Throughput (tok/s)</text>
-        <text x="${W - pad.right}" y="22" text-anchor="end" class="ax-pareto-hint">↗ 右上ほど高スループット・高体感</text>
+        <text x="${W - pad.right}" y="22" text-anchor="end" class="ax-pareto-hint">${escapeHtml(I18N.mtaParetoHint)}</text>
         ${gridSvg.join("")}
         <text x="${(pad.left + plotW / 2).toFixed(1)}" y="${H - 12}" text-anchor="middle" class="chart-x-label">P90 Interactivity (tok/s / user)</text>
         ${overlayLayers.join("")}
@@ -1818,11 +2035,11 @@
 
     return `
       <div class="ax-ttft-legend">
-        <span class="ax-ttft-swatch"><span class="ax-swatch-box" style="background: var(--accent); opacity: 0.42;"></span>上段: P50 TTFT</span>
-        <span class="ax-ttft-swatch"><span class="ax-swatch-box" style="background: var(--accent);"></span>下段: P90 TTFT（テール遅延）</span>
+        <span class="ax-ttft-swatch"><span class="ax-swatch-box" style="background: var(--accent); opacity: 0.42;"></span>${escapeHtml(I18N.mtaTtftLegendP50)}</span>
+        <span class="ax-ttft-swatch"><span class="ax-swatch-box" style="background: var(--accent);"></span>${escapeHtml(I18N.mtaTtftLegendP90)}</span>
       </div>
-      <svg class="kv-bar-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${escapeHtml(card.model)} マルチターン・エージェント負荷 P50 / P90 TTFT 比較">
-        <text x="${pad.left}" y="18" class="kv-bar-axis-label">P50 / P90 TTFT（対数スケール・短いほど高速）</text>
+      <svg class="kv-bar-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${escapeHtml(I18N.mtaTtftAria(card.model))}">
+        <text x="${pad.left}" y="18" class="kv-bar-axis-label">${escapeHtml(I18N.mtaTtftAxisLabel)}</text>
         <text x="${(W - pad.right + 12).toFixed(1)}" y="18" class="kv-bar-axis-label">P50 / P90</text>
         ${gridSvg}
         <line x1="${pad.left}" y1="${pad.top}" x2="${pad.left}" y2="${H - pad.bottom}" class="chart-axis" />
@@ -1932,9 +2149,9 @@
           </div>
 
           <div class="kv-header-right">
-            <div class="segmented-control" role="group" aria-label="マルチターン・エージェント負荷グラフ切替">
-              <button type="button" class="seg-btn ${activeView === "pareto" ? "active" : ""}" data-ax-view-card="${escapeHtml(card.id)}" data-ax-view="pareto" aria-pressed="${activeView === "pareto"}">パレート図</button>
-              <button type="button" class="seg-btn ${activeView === "ttft" ? "active" : ""}" data-ax-view-card="${escapeHtml(card.id)}" data-ax-view="ttft" aria-pressed="${activeView === "ttft"}">P50 / P90 TTFT 比較</button>
+            <div class="segmented-control" role="group" aria-label="${escapeHtml(I18N.mtaViewAria)}">
+              <button type="button" class="seg-btn ${activeView === "pareto" ? "active" : ""}" data-ax-view-card="${escapeHtml(card.id)}" data-ax-view="pareto" aria-pressed="${activeView === "pareto"}">${escapeHtml(I18N.mtaViewPareto)}</button>
+              <button type="button" class="seg-btn ${activeView === "ttft" ? "active" : ""}" data-ax-view-card="${escapeHtml(card.id)}" data-ax-view="ttft" aria-pressed="${activeView === "ttft"}">${escapeHtml(I18N.mtaViewTtft)}</button>
             </div>
             <div class="kv-callout-chips tabular">
               <span>L1+L2+L3: ${bestMode ? `${formatNum(bestMode.total_throughput_tps, 1)} tok/s` : "—"}</span>
@@ -1949,27 +2166,27 @@
         ${chartHtml}
 
         <div class="mta-disclaimer">
-          長文コーディングエージェント型の高 KV 再利用パターンを模擬した自作マルチターン合成負荷。
+          ${escapeHtml(I18N.mtaDisclaimer)}
         </div>
 
         <div class="kv-table-section">
           <div class="section-micro-head">
-            <span class="section-micro-title">マルチターン・エージェント負荷比較（VRAM 溢れ ${overflowStr}× 条件）</span>
+            <span class="section-micro-title">${escapeHtml(I18N.mtaTableTitle(overflowStr))}</span>
             <span class="section-micro-note">
-              ${primaryCompareMeta ? `差分 vs ${escapeHtml(primaryCompareMeta.short_label)}` : "4 モード比較"}
+              ${primaryCompareMeta ? escapeHtml(I18N.diffVs(primaryCompareMeta.short_label)) : escapeHtml(I18N.mtaFourModes)}
             </span>
           </div>
           <div class="kv-table-scroll">
             <table class="kv-tier-table">
               <thead>
                 <tr>
-                  <th>モード</th>
-                  <th>総スループット (tok/s)</th>
-                  <th>P90 体感 (tok/s/u)</th>
+                  <th>${escapeHtml(I18N.thMode)}</th>
+                  <th>${escapeHtml(I18N.thTotalTps)}</th>
+                  <th>${escapeHtml(I18N.thP90Interact)}</th>
                   <th>P50 TTFT</th>
                   <th>P90 TTFT</th>
-                  <th>ヒット率 (L1/L2/L3)</th>
-                  <th>再 Prefill 回避</th>
+                  <th>${escapeHtml(I18N.thHitRate)}</th>
+                  <th>${escapeHtml(I18N.thRecomputeAvoided)}</th>
                 </tr>
               </thead>
               <tbody>
@@ -1980,7 +2197,7 @@
         </div>
 
         <div class="ax-premise-strip">
-          <span class="prefill-title">ワークロード / ハードウェア前提</span>
+          <span class="prefill-title">${escapeHtml(I18N.mtaPremiseTitle)}</span>
           <div class="ax-premise-items tabular">
             <span class="ax-premise-pill">${formatInt(wl.sessions || 12)} sessions × ${formatInt(wl.turns_per_session || 8)} turns</span>
             <span class="ax-premise-pill">think ${formatNum(wl.think_time_s ?? 0, 1)} s</span>
@@ -1991,20 +2208,20 @@
 
         <div class="cmd-footer">
           <div class="cmd-top">
-            <span class="section-micro-title">起動例（MULTI_TURN_BENCH は合成負荷測定ツールのパス）</span>
-            <div class="cmd-tabs" role="group" aria-label="マルチターン・エージェント負荷 起動コマンド切替">
+            <span class="section-micro-title">${escapeHtml(I18N.mtaCmdTitle)}</span>
+            <div class="cmd-tabs" role="group" aria-label="${escapeHtml(I18N.mtaCmdAria)}">
               ${cmdTabsHtml}
             </div>
             <div class="cmd-actions">
               <button type="button" class="cmd-btn" data-toggle-ax-cmd="${escapeHtml(card.id)}">
-                ${isExpanded ? "折りたたむ" : "展開"}
+                ${escapeHtml(isExpanded ? I18N.cmdCollapse : I18N.cmdExpand)}
               </button>
               <button type="button" class="cmd-btn" data-copy-ax-cmd="${escapeHtml(card.id)}">
-                コピー
+                ${escapeHtml(I18N.cmdCopy)}
               </button>
             </div>
           </div>
-          <div class="cmd-box ${isExpanded ? "expanded" : ""}" data-ax-cmd-text="${escapeHtml(card.id)}" title="クリックで展開 / 折りたたみ">
+          <div class="cmd-box ${isExpanded ? "expanded" : ""}" data-ax-cmd-text="${escapeHtml(card.id)}" title="${escapeHtml(I18N.cmdToggleTitle)}">
             ${escapeHtml(activeCmdMode?.command || "")}
           </div>
         </div>
@@ -2028,8 +2245,8 @@
     dom.multiTurnSection.hidden = false;
     dom.multiTurnSection.innerHTML = `
       <div class="kv-section-head">
-        <h2 class="kv-section-title">4. マルチターン・エージェント負荷（12 sessions × 8 turns）</h2>
-        <span class="kv-section-sub">Multi-Turn Agent Workload · 長文コーディングエージェント型の高 KV 再利用パターンを模擬した自作マルチターン合成負荷</span>
+        <h2 class="kv-section-title">${escapeHtml(I18N.mtaSectionTitle)}</h2>
+        <span class="kv-section-sub">${escapeHtml(I18N.mtaSectionSub)}</span>
       </div>
       ${items.map((card) => renderMultiTurnCard(card, overlayIds)).join("")}
     `;
@@ -2076,17 +2293,17 @@
         <div class="tt-series-main">
           <span class="tt-series-name">
             <span class="kv-tier-dot" style="background: var(${meta.colorVar});"></span>
-            <span>総スループット (${escapeHtml(baseMeta?.short_label || "Latest")})</span>
+            <span>${escapeHtml(I18N.ttTotalTps(baseMeta?.short_label || "Latest"))}</span>
           </span>
           <span class="tt-series-val tabular">${formatNum(mode.total_throughput_tps, 1)} tok/s</span>
         </div>
         <div class="tt-series-secondary tabular">
-          <span>P90 体感: ${formatNum(mode.p90_interactivity_tps, 1)} tok/s/user</span>
+          <span>${escapeHtml(I18N.ttP90Interact(formatNum(mode.p90_interactivity_tps, 1)))}</span>
           <span>P50 / P90 TTFT: ${escapeHtml(formatTtft(mode.p50_ttft_ms))} / ${escapeHtml(formatTtft(mode.p90_ttft_ms))}</span>
         </div>
         <div class="tt-series-secondary tabular">
           <span>Hit: ${formatNum(mode.hit_rate_total_pct, 1)}% (L1 ${formatNum(mode.hit_rate_l1_pct, 1)} / L2 ${formatNum(mode.hit_rate_l2_pct, 1)} / L3 ${formatNum(mode.hit_rate_l3_pct, 1)})</span>
-          <span>再Prefill回避: ${formatNum(mode.recompute_avoided_pct, 1)}%</span>
+          <span>${escapeHtml(I18N.ttRecomputeAvoided(formatNum(mode.recompute_avoided_pct, 1)))}</span>
         </div>
         ${compareRows}
       </div>
@@ -2239,7 +2456,7 @@
     const metricMeta = getMetricMeta();
 
     return `
-      <svg class="chart-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${escapeHtml(card.model)} 推論エンジン Decode 比較 (${escapeHtml(metricMeta.axisLabel)})">
+      <svg class="chart-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${escapeHtml(I18N.engDecodeSvgAria(card.model, metricMeta.axisLabel))}">
         <text x="${pad.left}" y="20" class="chart-tick-label">${escapeHtml(metricMeta.axisLabel)}</text>
         <text x="${W - pad.right}" y="20" text-anchor="end" class="chart-metric-sub">${escapeHtml(metricMeta.englishLabel)}</text>
         ${gridLines.join("")}
@@ -2556,16 +2773,16 @@
            data-y-min="${yScale.min.toFixed(4)}" data-y-max="${yScale.max.toFixed(4)}"
            data-pareto-count="${frontierPlotted.length}"
            data-pareto-engines="${escapeHtml(frontierPlotted.map((p) => p.eng.id).join(","))}"
-           aria-label="${escapeHtml(card.model)} モデルVRAM (KV除) 対 KLD 散布図（パレートフロンティア付き）">
-        <text x="${pad.left}" y="22" class="chart-tick-label">KLD vs 公式 BF16（下ほど高精度）</text>
-        <text x="${W - pad.right}" y="22" text-anchor="end" class="ax-pareto-hint">↙ 左下ほど優秀（省 VRAM・高精度）</text>
+           aria-label="${escapeHtml(I18N.engScatterAria(card.model))}">
+        <text x="${pad.left}" y="22" class="chart-tick-label">${escapeHtml(I18N.engScatterYAxis)}</text>
+        <text x="${W - pad.right}" y="22" text-anchor="end" class="ax-pareto-hint">${escapeHtml(I18N.engScatterHint)}</text>
         ${gridSvg.join("")}
         ${paretoLineSvg}
         ${ringLayers.join("")}
         ${markerLayers.join("")}
         ${labelLayers.join("")}
         ${hitLayers.join("")}
-        <text x="${(pad.left + plotW / 2).toFixed(1)}" y="${H - 12}" text-anchor="middle" class="chart-x-label">モデルVRAM (KV除) [GiB]（左ほど省 VRAM）</text>
+        <text x="${(pad.left + plotW / 2).toFixed(1)}" y="${H - 12}" text-anchor="middle" class="chart-x-label">${escapeHtml(I18N.engScatterXAxis)}</text>
       </svg>
     `;
   }
@@ -2593,7 +2810,7 @@
             valDisplay = `${formatNum(fallback.val, 1)} (c=${fallback.c})`;
           }
         }
-        const noteLabel = eng.serial_queue_detected ? "直列キュー" : eng.note;
+        const noteLabel = eng.serial_queue_detected ? I18N.serialQueueShort : eng.note;
         const noteTag =
           eng.max_c < 16 || eng.serial_queue_detected
             ? `<span class="eng-note-tag">${escapeHtml(noteLabel)}</span>`
@@ -2641,10 +2858,10 @@
         const modelVramDelta = computeLowerIsBetterDelta(modelVram, prevModelVram);
         const offloadText = typeof eng.offload_summary === "string" && eng.offload_summary.trim() ? eng.offload_summary.trim() : "";
         const vramTipParts = [];
-        if (modelVram !== null) vramTipParts.push(`KV 除外実測モデル+ランタイム VRAM: ${formatNum(modelVram, 2)} GiB`);
-        if (offloadText) vramTipParts.push(`ホスト RAM オフロード: ${offloadText}`);
+        if (modelVram !== null) vramTipParts.push(I18N.tipModelVram(formatNum(modelVram, 2)));
+        if (offloadText) vramTipParts.push(I18N.tipHostOffload(offloadText));
         if (typeof eng.host_rss_gib === "number" && Number.isFinite(eng.host_rss_gib)) {
-          vramTipParts.push(`ホスト RSS: ${formatNum(eng.host_rss_gib, 2)} GiB`);
+          vramTipParts.push(I18N.tipHostRss(formatNum(eng.host_rss_gib, 2)));
         }
 
         const kvAvail =
@@ -2658,8 +2875,8 @@
         const kvAvailDelta = computeDelta(kvAvail, prevKvAvail);
         const isBestKvVram = kvAvail !== null && maxKvVram > 0 && kvAvail >= maxKvVram;
         const kvTipParts = [];
-        if (kvAvail !== null) kvTipParts.push(`32 GiB R9700 上で KV プールへ確保可能な VRAM: ${formatNum(kvAvail, 2)} GiB`);
-        if (eng.kv_dtype) kvTipParts.push(`速度計測時の KV 形式: ${kvFormatLabel(eng.kv_dtype, eng.id)}`);
+        if (kvAvail !== null) kvTipParts.push(I18N.tipKvAvailVram(formatNum(kvAvail, 2)));
+        if (eng.kv_dtype) kvTipParts.push(I18N.tipSpeedKvFmt(kvFormatLabel(eng.kv_dtype, eng.id)));
 
         return `
           <tr>
@@ -2667,7 +2884,7 @@
               <span class="kv-tier-name-cell">
                 ${renderEngineSwatchHtml(eng.id)}
                 <span>${escapeHtml(eng.name)}</span>
-                ${eng.max_c < 16 || eng.serial_queue_detected ? `<span class="eng-note-tag">${escapeHtml(eng.serial_queue_detected ? "直列キュー" : eng.note)}</span>` : ""}
+                ${eng.max_c < 16 || eng.serial_queue_detected ? `<span class="eng-note-tag">${escapeHtml(eng.serial_queue_detected ? I18N.serialQueueShort : eng.note)}</span>` : ""}
               </span>
             </td>
             <td class="mono">${escapeHtml(eng.quant)}</td>
@@ -2717,29 +2934,29 @@
       })
       .join("");
 
-    const c16ColLabel = state.metric === "total" ? "c=16 総スループット (tok/s)" : "c=16 (tok/s/user)";
+    const c16ColLabel = state.metric === "total" ? I18N.engC16TotalCol : "c=16 (tok/s/user)";
     const paretoChainText = pareto.frontier.map((p) => p.eng.name).join(" → ");
     const vramKldScatterHtml = pareto.points.length
       ? `
         <div class="eng-pareto-section">
           <div class="eng-pareto-head">
             <div class="kvq-chart-title-group">
-              <span class="kvq-chart-title">モデルVRAM (KV除) 対 KLD vs 公式 BF16（省 VRAM・高精度パレート散布図）</span>
-              <span class="kvq-chart-sub">左下ほど省 VRAM かつ高精度。点線は非劣解 ${pareto.frontier.length} 系列（${escapeHtml(paretoChainText)}）を結ぶパレートフロンティアです。</span>
+              <span class="kvq-chart-title">${escapeHtml(I18N.engParetoTitle)}</span>
+              <span class="kvq-chart-sub">${escapeHtml(I18N.engParetoSub(pareto.frontier.length, paretoChainText))}</span>
             </div>
-            <div class="eng-pareto-legend" aria-label="パレート散布図の凡例">
+            <div class="eng-pareto-legend" aria-label="${escapeHtml(I18N.engParetoLegendAria)}">
               <span class="eng-pareto-legend-item">
                 <svg width="24" height="10" viewBox="0 0 24 10" aria-hidden="true">
                   <line x1="1" y1="5" x2="23" y2="5" class="eng-pareto-line" stroke-dasharray="5 3" />
                 </svg>
-                <span>パレートフロンティア</span>
+                <span>${escapeHtml(I18N.engParetoFrontier)}</span>
               </span>
               <span class="eng-pareto-legend-item">
                 <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
                   <circle cx="8" cy="8" r="6" class="eng-pareto-ring-swatch" />
                   <circle cx="8" cy="8" r="2.8" fill="var(--accent)" />
                 </svg>
-                <span>パレート最適点</span>
+                <span>${escapeHtml(I18N.engParetoOptimal)}</span>
               </span>
             </div>
           </div>
@@ -2758,16 +2975,16 @@
               <span class="gpu-badge gpu-1">${escapeHtml(card.gpu_label)}</span>
               <span class="meta-pill mono">${escapeHtml(card.topology)}</span>
               <span class="meta-pill bench-pill">bench: ${escapeHtml(card.benchmark)}</span>
-              <span class="meta-pill">基準: ${escapeHtml(card.reference_logits)}</span>
+              <span class="meta-pill">${escapeHtml(I18N.refBadge(card.reference_logits))}</span>
             </div>
             <div class="model-line">
-              <h2 class="model-name">${escapeHtml(card.model)} — ${engines.length} 系列比較（6 エンジン）</h2>
+              <h2 class="model-name">${escapeHtml(I18N.engCardTitle(card.model, engines.length))}</h2>
               <span class="quant-meta">${escapeHtml(engines.map((e) => e.name).join(" / "))}</span>
             </div>
           </div>
 
           <div class="card-callout">
-            <div class="callout-label">${state.metric === "total" ? "shelf 総スループット (c=16)" : "shelf 1ユーザーあたり (c=1)"}</div>
+            <div class="callout-label">${escapeHtml(state.metric === "total" ? I18N.shelfTotalCallout : I18N.shelfPerUserCallout)}</div>
             <div class="callout-value tabular">${shelfVal !== null ? formatNum(shelfVal, 1) : "—"}</div>
             <div class="callout-sub">
               <span>${escapeHtml(metricMeta.shortUnit)} · KLD ${shelfEng ? formatKld(shelfEng.kld_vs_bf16) : "—"}</span>
@@ -2792,21 +3009,21 @@
             <summary class="table-details-summary">
               <span class="table-details-summary-main">
                 <span class="table-details-caret" aria-hidden="true">▸</span>
-                <span class="table-details-label-closed">エンジン別サマリー表を表示（${engines.length}系列）</span>
-                <span class="table-details-label-open">エンジン別サマリー表を折りたたむ（${engines.length}系列）</span>
+                <span class="table-details-label-closed">${escapeHtml(I18N.engSummaryClosed(engines.length))}</span>
+                <span class="table-details-label-open">${escapeHtml(I18N.engSummaryOpen(engines.length))}</span>
               </span>
-              <span class="table-details-meta">モデルVRAM (KV除) / KV確保可能VRAM / KLD / Top-1 / 速度 · 32 GiB R9700 実測${primaryCompareMeta ? ` · 差分 vs ${escapeHtml(primaryCompareMeta.short_label)}` : ""}</span>
+              <span class="table-details-meta">${escapeHtml(I18N.engSummaryMeta)}${primaryCompareMeta ? ` · ${escapeHtml(I18N.diffVs(primaryCompareMeta.short_label))}` : ""}</span>
             </summary>
             <div class="table-details-body">
               <div class="kv-table-scroll">
                 <table class="kv-tier-table eng-table">
                   <thead>
                     <tr>
-                      <th>エンジン</th>
-                      <th>量子化 (1種)</th>
-                      <th title="KV キャッシュを除いた実モデル重み＋ランタイム＋HIP コンテキスト VRAM 消費量">モデルVRAM (KV除)</th>
-                      <th title="32 GiB R9700 上で KV キャッシュプールへ実際に確保可能な VRAM 容量（表示値は測定時の起動構成に依存）">KV確保可能VRAM</th>
-                      <th>BF16 比 KLD</th>
+                      <th>${escapeHtml(I18N.thEngine)}</th>
+                      <th>${escapeHtml(I18N.thQuant)}</th>
+                      <th title="${escapeHtml(I18N.thModelVramTitle)}">${escapeHtml(I18N.thModelVram)}</th>
+                      <th title="${escapeHtml(I18N.thKvAvailVramTitle)}">${escapeHtml(I18N.thKvAvailVram)}</th>
+                      <th>${escapeHtml(I18N.thKldVsBf16)}</th>
                       <th>Top-1 (%)</th>
                       <th>c=1 (tok/s/user)</th>
                       <th>${escapeHtml(c16ColLabel)}</th>
@@ -2825,22 +3042,22 @@
         <div class="cmd-footer">
           <details class="cmd-details" data-eng-details="${escapeHtml(card.id)}" ${isExpanded ? "open" : ""}>
             <summary class="cmd-details-summary">
-              <span>起動コマンド詳細（${engines.length} 系列: ${escapeHtml(activeCmdEng?.name || "")} 選択中）</span>
+              <span>${escapeHtml(I18N.engCmdSummary(engines.length, activeCmdEng?.name || ""))}</span>
               <span class="cmd-details-caret" aria-hidden="true">▸</span>
             </summary>
             <div class="cmd-details-body">
               <div class="cmd-top">
-                <div class="cmd-tabs" role="group" aria-label="推論エンジン起動コマンド切替">
+                <div class="cmd-tabs" role="group" aria-label="${escapeHtml(I18N.engCmdTabsAria)}">
                   ${cmdTabsHtml}
                 </div>
                 <div class="cmd-actions">
                   <button type="button" class="cmd-btn" data-copy-eng-cmd="${escapeHtml(card.id)}" ${activeCmdEng?.command ? "" : "disabled"}>
-                    コピー
+                    ${escapeHtml(I18N.cmdCopy)}
                   </button>
                 </div>
               </div>
               <div class="cmd-box expanded">
-                ${escapeHtml(activeCmdEng?.command || "起動コマンドの記録なし")}
+                ${escapeHtml(activeCmdEng?.command || I18N.engCmdNone)}
               </div>
             </div>
           </details>
@@ -2963,7 +3180,7 @@
     );
 
     if (!plottedRows.length) {
-      return `<div class="chart-empty">表示する推論エンジンを 1 つ以上選択してください</div>`;
+      return `<div class="chart-empty">${escapeHtml(I18N.kvqEmptyEngines)}</div>`;
     }
 
     const W = 800;
@@ -3014,7 +3231,7 @@
       const zy = yPos(0);
       zeroLineSvg = `
         <line x1="${pad.left}" y1="${zy.toFixed(1)}" x2="${W - pad.right}" y2="${zy.toFixed(1)}" class="kvq-zero-line" />
-        <text x="${W - pad.right - 4}" y="${(zy - 6).toFixed(1)}" text-anchor="end" class="kvq-zero-label">ΔKLD = 0 (非圧縮 KV 基準)</text>
+        <text x="${W - pad.right - 4}" y="${(zy - 6).toFixed(1)}" text-anchor="end" class="kvq-zero-label">${escapeHtml(I18N.kvqZeroLabel)}</text>
       `;
     }
 
@@ -3121,13 +3338,13 @@
            data-x-min="${xMin.toFixed(2)}" data-x-max="${xMax.toFixed(2)}"
            data-y-min="${yMin.toFixed(4)}" data-y-max="${yMax.toFixed(4)}"
            data-engine-count="${byEngine.size}"
-           aria-label="${escapeHtml(card.model)} KV 量子化 実効 bpw 対 ${escapeHtml(metricMeta.label)} グラフ">
+           aria-label="${escapeHtml(I18N.kvqChartAria(card.model, metricMeta.label))}">
         <text x="${pad.left}" y="22" class="chart-tick-label">${escapeHtml(metricMeta.axisLabel)}</text>
         <text x="${W - pad.right}" y="22" text-anchor="end" class="ax-pareto-hint">${escapeHtml(metricMeta.hint)}</text>
         ${gridSvg.join("")}
         ${zeroLineSvg}
         <line x1="${pad.left}" y1="${pad.top}" x2="${pad.left}" y2="${pad.top + plotH}" class="chart-axis" />
-        <text x="${(pad.left + plotW / 2).toFixed(1)}" y="${H - 12}" text-anchor="middle" class="chart-x-label">KV 要素あたりの実効ビット数 (bpw)</text>
+        <text x="${(pad.left + plotW / 2).toFixed(1)}" y="${H - 12}" text-anchor="middle" class="chart-x-label">${escapeHtml(I18N.kvqXAxis)}</text>
         ${seriesLayers.join("")}
         ${labelLayers.join("")}
         ${hitLayers.join("")}
@@ -3190,8 +3407,8 @@
               <span class="tt-series-val tabular">${escapeHtml(activeVal)}</span>
             </div>
             <div class="tt-series-secondary tabular">
-              <span>実効 ${formatNum(row.kv_effective_bpw, 2)} bpw · ${escapeHtml(kbStr)}</span>
-              <span>${row.is_uncompressed ? "非圧縮基準" : "量子化 KV"}</span>
+              <span>${escapeHtml(I18N.kvqTtEffBpw(formatNum(row.kv_effective_bpw, 2), kbStr))}</span>
+              <span>${escapeHtml(row.is_uncompressed ? I18N.kvqUncompressedTag : I18N.kvqQuantizedTag)}</span>
             </div>
             <div class="tt-series-secondary tabular">
               <span>ΔKLD ${escapeHtml(formatDeltaKld(row.delta_kld_vs_uncompressed))} · 8K KLD ${formatKld(row.kld_8k_code)}</span>
@@ -3204,7 +3421,7 @@
 
     dom.tooltip.innerHTML = `
       <div class="tt-header">
-        <span class="tt-title">KV 量子化精度 · ${formatNum(primaryRow.kv_effective_bpw, 2)} bpw${matched.length > 1 ? ` (${matched.length}件)` : ""}</span>
+        <span class="tt-title">${escapeHtml(I18N.kvqTtTitle(formatNum(primaryRow.kv_effective_bpw, 2), matched.length))}</span>
         <span class="tt-c-badge">${escapeHtml(metricMeta.label)}</span>
       </div>
       ${blocks}
@@ -3252,7 +3469,7 @@
     const chartRows = allRows.filter((r) => state.kvAccChartEngines.has(r.engine_id));
     const chartBpws = chartRows.map((r) => r.kv_effective_bpw).filter(Number.isFinite);
     const bpwRangeText = chartBpws.length
-      ? `${formatNum(Math.min(...chartBpws), 2)}〜${formatNum(Math.max(...chartBpws), 2)} bpw`
+      ? `${formatNum(Math.min(...chartBpws), 2)}${I18N.rangeSep}${formatNum(Math.max(...chartBpws), 2)} bpw`
       : "—";
 
     const chartEngineChipsHtml = availableEngines
@@ -3261,8 +3478,8 @@
         const isLastSelected = active && selectedEngines.length === 1;
         const name = engineDisplayName(eid);
         const titleAttr = isLastSelected
-          ? ' title="最低 1 系列は表示を維持します"'
-          : ` title="${escapeHtml(name)} をグラフに${active ? "非表示" : "表示"}"`;
+          ? ` title="${escapeHtml(I18N.kvqChipLockedTitle)}"`
+          : ` title="${escapeHtml(I18N.kvqChipToggleTitle(name, active))}"`;
         return `<button type="button" class="kvq-engine-chip ${active ? "active" : ""}${isLastSelected ? " is-locked" : ""}" data-kvq-engine="${escapeHtml(eid)}" aria-pressed="${active}"${titleAttr}>${renderEngineSwatchHtml(eid)}<span>${escapeHtml(name)}</span></button>`;
       })
       .join("");
@@ -3332,7 +3549,7 @@
             </td>
             <td class="mono" style="text-align:left;">
               <span>${escapeHtml(kvFormatLabel(row.kv_format, row.engine_id))}</span>
-              ${row.is_uncompressed ? `<span class="base-tag">非圧縮基準</span>` : ""}
+              ${row.is_uncompressed ? `<span class="base-tag">${escapeHtml(I18N.kvqUncompressedTag)}</span>` : ""}
             </td>
             <td class="tabular">
               <span class="cell-main">${bpwText}</span>
@@ -3358,8 +3575,8 @@
     const isTableOpen = state.expandedKvAccTables.has(card.id);
     const tableCountLabel =
       filtered.length === allRows.length
-        ? `${allRows.length}行`
-        : `${filtered.length} / ${allRows.length}行`;
+        ? I18N.rowCountAll(allRows.length)
+        : I18N.rowCountFiltered(filtered.length, allRows.length);
 
     return `
       <article class="profile-card kv-acc-card" data-kvacc-card-id="${escapeHtml(card.id)}">
@@ -3367,11 +3584,11 @@
           <div class="card-header-main">
             <div class="badge-row">
               <span class="gpu-badge gpu-1">${escapeHtml(card.gpu_label)}</span>
-              <span class="meta-pill">速度なし・精度専用</span>
-              <span class="meta-pill">対比: ${escapeHtml(card.reference_logits)}</span>
+              <span class="meta-pill">${escapeHtml(I18N.accOnlyBadge)}</span>
+              <span class="meta-pill">${escapeHtml(I18N.compareRefBadge(card.reference_logits))}</span>
             </div>
             <div class="model-line">
-              <h2 class="model-name">KV キャッシュ量子化精度比較 — ${escapeHtml(card.model)}</h2>
+              <h2 class="model-name">${escapeHtml(I18N.kvqCardTitle(card.model))}</h2>
               <span class="quant-meta">${escapeHtml(card.eval_suite)}</span>
             </div>
           </div>
@@ -3380,24 +3597,24 @@
         <div class="kvq-chart-section">
           <div class="kvq-chart-head">
             <div class="kvq-chart-title-group">
-              <span class="kvq-chart-title">実効 KV ビット幅 (bpw) 対 精度カーブ</span>
-              <span class="kvq-chart-sub">横軸は形式別の容量から求めた推定値（非圧縮時のビット幅 × 対象形式のバイト数 ÷ 同じエンジンの非圧縮時のバイト数）。hipfire は bf16 指定でも K/V を FP32 で保存するため基準は32ビット、他は16ビットです。選択中のエンジンに合わせて X・Y 軸レンジを自動調整します。</span>
+              <span class="kvq-chart-title">${escapeHtml(I18N.kvqChartTitle)}</span>
+              <span class="kvq-chart-sub">${escapeHtml(I18N.kvqChartSub)}</span>
             </div>
-            <div class="segmented-control kvq-metric-segmented" role="group" aria-label="KV 精度グラフ縦軸指標切替">
+            <div class="segmented-control kvq-metric-segmented" role="group" aria-label="${escapeHtml(I18N.kvqMetricAria)}">
               ${chartMetricButtons}
             </div>
           </div>
 
           <div class="kvq-engine-controls">
             <div class="kvq-engine-bar">
-              <span class="kvq-engine-label">表示エンジン</span>
-              <div class="kvq-engine-presets" role="group" aria-label="表示エンジンのクイック切替">
-                <button type="button" class="kvq-preset-btn ${isDefaultPreset ? "active" : ""}" data-kvq-engine-preset="default" aria-pressed="${isDefaultPreset}">既定 (3社)</button>
-                <button type="button" class="kvq-preset-btn ${isAllPreset ? "active" : ""}" data-kvq-engine-preset="all" aria-pressed="${isAllPreset}">すべて</button>
+              <span class="kvq-engine-label">${escapeHtml(I18N.kvqEngineLabel)}</span>
+              <div class="kvq-engine-presets" role="group" aria-label="${escapeHtml(I18N.kvqPresetAria)}">
+                <button type="button" class="kvq-preset-btn ${isDefaultPreset ? "active" : ""}" data-kvq-engine-preset="default" aria-pressed="${isDefaultPreset}">${escapeHtml(I18N.kvqPresetDefault)}</button>
+                <button type="button" class="kvq-preset-btn ${isAllPreset ? "active" : ""}" data-kvq-engine-preset="all" aria-pressed="${isAllPreset}">${escapeHtml(I18N.kvqPresetAll)}</button>
               </div>
-              <span class="kvq-engine-status tabular">表示中 ${selectedEngines.length} / ${availableEngines.length} 系列 · ${escapeHtml(bpwRangeText)}</span>
+              <span class="kvq-engine-status tabular">${escapeHtml(I18N.kvqEngineStatus(selectedEngines.length, availableEngines.length, bpwRangeText))}</span>
             </div>
-            <div class="kvq-engine-chips" role="group" aria-label="KV 精度グラフ表示エンジン選択">
+            <div class="kvq-engine-chips" role="group" aria-label="${escapeHtml(I18N.kvqEngineChipsAria)}">
               ${chartEngineChipsHtml}
             </div>
           </div>
@@ -3412,35 +3629,35 @@
             <summary class="table-details-summary">
               <span class="table-details-summary-main">
                 <span class="table-details-caret" aria-hidden="true">▸</span>
-                <span class="table-details-label-closed">詳細テーブルを表示（${escapeHtml(tableCountLabel)}）</span>
-                <span class="table-details-label-open">詳細テーブルを折りたたむ（${escapeHtml(tableCountLabel)}）</span>
+                <span class="table-details-label-closed">${escapeHtml(I18N.detailTableClosed(tableCountLabel))}</span>
+                <span class="table-details-label-open">${escapeHtml(I18N.detailTableOpen(tableCountLabel))}</span>
               </span>
-              <span class="table-details-meta">全 ${availableEngines.length} エンジン · 8K Code KLD / Top-1 / ΔKLD / 短文6課題${primaryCompareMeta ? ` · 差分 vs ${escapeHtml(primaryCompareMeta.short_label)}` : ""}</span>
+              <span class="table-details-meta">${escapeHtml(I18N.kvqTableMeta(availableEngines.length))}${primaryCompareMeta ? ` · ${escapeHtml(I18N.diffVs(primaryCompareMeta.short_label))}` : ""}</span>
             </summary>
             <div class="table-details-body">
               <div class="acc-toolbar acc-toolbar-inside">
-                <div class="acc-filter-chips" role="group" aria-label="KV 精度テーブル エンジンフィルタ">
+                <div class="acc-filter-chips" role="group" aria-label="${escapeHtml(I18N.kvqFilterAria)}">
                   ${tableFilterTabs}
                 </div>
                 <div class="acc-toolbar-right">
-                  <div class="segmented-control" role="group" aria-label="KV 精度並び替え">
-                    <button type="button" class="seg-btn ${state.kvAccSort === "engine" ? "active" : ""}" data-kvacc-sort="engine" data-kvacc-card="${escapeHtml(card.id)}" aria-pressed="${state.kvAccSort === "engine"}">エンジン別</button>
-                    <button type="button" class="seg-btn ${state.kvAccSort === "kld" ? "active" : ""}" data-kvacc-sort="kld" data-kvacc-card="${escapeHtml(card.id)}" aria-pressed="${state.kvAccSort === "kld"}">低 KLD 順</button>
+                  <div class="segmented-control" role="group" aria-label="${escapeHtml(I18N.kvqSortAria)}">
+                    <button type="button" class="seg-btn ${state.kvAccSort === "engine" ? "active" : ""}" data-kvacc-sort="engine" data-kvacc-card="${escapeHtml(card.id)}" aria-pressed="${state.kvAccSort === "engine"}">${escapeHtml(I18N.sortByEngine)}</button>
+                    <button type="button" class="seg-btn ${state.kvAccSort === "kld" ? "active" : ""}" data-kvacc-sort="kld" data-kvacc-card="${escapeHtml(card.id)}" aria-pressed="${state.kvAccSort === "kld"}">${escapeHtml(I18N.sortByKld)}</button>
                   </div>
-                  <span class="section-micro-note">表示 ${filtered.length} / ${allRows.length} 構成</span>
+                  <span class="section-micro-note">${escapeHtml(I18N.showingConfigs(filtered.length, allRows.length))}</span>
                 </div>
               </div>
               <div class="kv-table-scroll">
                 <table class="kv-tier-table eng-table">
                   <thead>
                     <tr>
-                      <th>エンジン</th>
-                      <th style="text-align:left;">KV 形式</th>
-                      <th title="同じエンジンの非圧縮形式を基準にした実効ビット幅（スケール等の付帯メタデータ込み）と 1 トークンあたり容量">実効 bpw</th>
-                      <th>8K コード KLD</th>
-                      <th>8K コード Top-1 (%)</th>
-                      <th>非圧縮 KV 比 ΔKLD</th>
-                      <th>短文6課題 KLD</th>
+                      <th>${escapeHtml(I18N.thEngine)}</th>
+                      <th style="text-align:left;">${escapeHtml(I18N.thKvFormat)}</th>
+                      <th title="${escapeHtml(I18N.thEffBpwTitle)}">${escapeHtml(I18N.thEffBpw)}</th>
+                      <th>${escapeHtml(I18N.th8kKld)}</th>
+                      <th>${escapeHtml(I18N.th8kTop1)}</th>
+                      <th>${escapeHtml(I18N.thDeltaKldUncomp)}</th>
+                      <th>${escapeHtml(I18N.thCore6Kld)}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -3523,7 +3740,7 @@
             </td>
             <td class="mono" style="text-align:left;">
               <span>${escapeHtml(row.ple_format)}</span>
-              ${row.is_baseline ? `<span class="base-tag">基準 PLE</span>` : ""}
+              ${row.is_baseline ? `<span class="base-tag">${escapeHtml(I18N.pleBaselineTag)}</span>` : ""}
             </td>
             <td class="tabular">
               <span class="cap-cell">
@@ -3549,8 +3766,8 @@
     const isTableOpen = state.expandedPleAccTables.has(card.id);
     const pleCountLabel =
       filtered.length === allRows.length
-        ? `${allRows.length}行`
-        : `${filtered.length} / ${allRows.length}行`;
+        ? I18N.rowCountAll(allRows.length)
+        : I18N.rowCountFiltered(filtered.length, allRows.length);
 
     return `
       <article class="profile-card ple-acc-card" data-pleacc-card-id="${escapeHtml(card.id)}">
@@ -3558,11 +3775,11 @@
           <div class="card-header-main">
             <div class="badge-row">
               <span class="gpu-badge gpu-1">${escapeHtml(card.gpu_label)}</span>
-              <span class="meta-pill">速度なし・精度専用</span>
-              <span class="meta-pill">対比: ${escapeHtml(card.reference_logits)}</span>
+              <span class="meta-pill">${escapeHtml(I18N.accOnlyBadge)}</span>
+              <span class="meta-pill">${escapeHtml(I18N.compareRefBadge(card.reference_logits))}</span>
             </div>
             <div class="model-line">
-              <h2 class="model-name">PLE / N-gram 量子化精度比較 — ${escapeHtml(card.model)}</h2>
+              <h2 class="model-name">${escapeHtml(I18N.pleCardTitle(card.model))}</h2>
               <span class="quant-meta">${escapeHtml(card.eval_suite)}</span>
             </div>
           </div>
@@ -3573,35 +3790,35 @@
             <summary class="table-details-summary">
               <span class="table-details-summary-main">
                 <span class="table-details-caret" aria-hidden="true">▸</span>
-                <span class="table-details-label-closed">詳細テーブルを表示（${escapeHtml(pleCountLabel)}）</span>
-                <span class="table-details-label-open">詳細テーブルを折りたたむ（${escapeHtml(pleCountLabel)}）</span>
+                <span class="table-details-label-closed">${escapeHtml(I18N.detailTableClosed(pleCountLabel))}</span>
+                <span class="table-details-label-open">${escapeHtml(I18N.detailTableOpen(pleCountLabel))}</span>
               </span>
-              <span class="table-details-meta">全 ${availableEngines.length} エンジン · テーブル容量 (GiB) / KLD / Top-1 / ΔKLD${primaryCompareMeta ? ` · 差分 vs ${escapeHtml(primaryCompareMeta.short_label)}` : ""}</span>
+              <span class="table-details-meta">${escapeHtml(I18N.pleTableMeta(availableEngines.length))}${primaryCompareMeta ? ` · ${escapeHtml(I18N.diffVs(primaryCompareMeta.short_label))}` : ""}</span>
             </summary>
             <div class="table-details-body">
               <div class="acc-toolbar acc-toolbar-inside">
-                <div class="acc-filter-chips" role="group" aria-label="PLE 精度エンジンフィルタ">
+                <div class="acc-filter-chips" role="group" aria-label="${escapeHtml(I18N.pleFilterAria)}">
                   ${filterTabs}
                 </div>
                 <div class="acc-toolbar-right">
-                  <div class="segmented-control" role="group" aria-label="PLE 精度並び替え">
-                    <button type="button" class="seg-btn ${state.pleAccSort === "engine" ? "active" : ""}" data-pleacc-sort="engine" data-pleacc-card="${escapeHtml(card.id)}" aria-pressed="${state.pleAccSort === "engine"}">エンジン別</button>
-                    <button type="button" class="seg-btn ${state.pleAccSort === "kld" ? "active" : ""}" data-pleacc-sort="kld" data-pleacc-card="${escapeHtml(card.id)}" aria-pressed="${state.pleAccSort === "kld"}">低 KLD 順</button>
-                    <button type="button" class="seg-btn ${state.pleAccSort === "size" ? "active" : ""}" data-pleacc-sort="size" data-pleacc-card="${escapeHtml(card.id)}" aria-pressed="${state.pleAccSort === "size"}">省容量順</button>
+                  <div class="segmented-control" role="group" aria-label="${escapeHtml(I18N.pleSortAria)}">
+                    <button type="button" class="seg-btn ${state.pleAccSort === "engine" ? "active" : ""}" data-pleacc-sort="engine" data-pleacc-card="${escapeHtml(card.id)}" aria-pressed="${state.pleAccSort === "engine"}">${escapeHtml(I18N.sortByEngine)}</button>
+                    <button type="button" class="seg-btn ${state.pleAccSort === "kld" ? "active" : ""}" data-pleacc-sort="kld" data-pleacc-card="${escapeHtml(card.id)}" aria-pressed="${state.pleAccSort === "kld"}">${escapeHtml(I18N.sortByKld)}</button>
+                    <button type="button" class="seg-btn ${state.pleAccSort === "size" ? "active" : ""}" data-pleacc-sort="size" data-pleacc-card="${escapeHtml(card.id)}" aria-pressed="${state.pleAccSort === "size"}">${escapeHtml(I18N.sortBySize)}</button>
                   </div>
-                  <span class="section-micro-note">表示 ${filtered.length} / ${allRows.length} 形式</span>
+                  <span class="section-micro-note">${escapeHtml(I18N.showingFormats(filtered.length, allRows.length))}</span>
                 </div>
               </div>
               <div class="kv-table-scroll">
                 <table class="kv-tier-table eng-table">
                   <thead>
                     <tr>
-                      <th>エンジン</th>
-                      <th style="text-align:left;">PLE 形式</th>
-                      <th>テーブル容量 (GiB)</th>
+                      <th>${escapeHtml(I18N.thEngine)}</th>
+                      <th style="text-align:left;">${escapeHtml(I18N.thPleFormat)}</th>
+                      <th>${escapeHtml(I18N.thTableSize)}</th>
                       <th>KLD</th>
-                      <th>Top-1 一致率 (%)</th>
-                      <th>基準 PLE 比 ΔKLD</th>
+                      <th>${escapeHtml(I18N.thTop1Pct)}</th>
+                      <th>${escapeHtml(I18N.thDeltaKldBasePle)}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -3663,11 +3880,11 @@
     dom.engineCompareSection.innerHTML = `
       <div class="kv-section-head section-head-with-toggle">
         <div class="section-head-text">
-          <h2 class="kv-section-title">1. 推論エンジン比較 &amp; 量子化精度検証（1× R9700 · 32 GiB）</h2>
-          <span class="kv-section-sub">精度は BF16 参照モデルの出力分布と比較。速度と VRAM は測定構成ごとに掲載しています。</span>
+          <h2 class="kv-section-title">${I18N.engSectionTitle}</h2>
+          <span class="kv-section-sub">${escapeHtml(I18N.engSectionSub)}</span>
         </div>
         <div class="section-metric-control">
-          ${renderMetricToggleHtml("推論エンジン比較の表示指標切替")}
+          ${renderMetricToggleHtml(I18N.engMetricAria)}
           <span class="section-metric-formula">${escapeHtml(metricMeta.formulaNote)}</span>
         </div>
       </div>
@@ -3726,8 +3943,8 @@
             : null;
         const parParts = [];
         if (effPar !== null && cVal > 1) {
-          parParts.push(`実効並列度 ${formatNum(effPar, 2)}×`);
-          if (effPar <= 1.15) parParts.push("直列キュー検知");
+          parParts.push(I18N.effParallelism(formatNum(effPar, 2)));
+          if (effPar <= 1.15) parParts.push(I18N.serialQueueDetected);
         }
         if (inFlight !== null && cVal > 1) {
           parParts.push(`in-flight ${formatNum(inFlight, 1)} tok/s/user`);
@@ -3738,10 +3955,10 @@
 
         const memParts = [];
         if (typeof eng.model_vram_excl_kv_gib === "number" && Number.isFinite(eng.model_vram_excl_kv_gib)) {
-          memParts.push(`モデルVRAM ${formatNum(eng.model_vram_excl_kv_gib, 2)} GiB`);
+          memParts.push(I18N.ttModelVramShort(formatNum(eng.model_vram_excl_kv_gib, 2)));
         }
         if (typeof eng.kv_available_vram_gib === "number" && Number.isFinite(eng.kv_available_vram_gib)) {
-          memParts.push(`KV確保可能 ${formatNum(eng.kv_available_vram_gib, 2)} GiB`);
+          memParts.push(I18N.ttKvAvailShort(formatNum(eng.kv_available_vram_gib, 2)));
         }
         const memRow = memParts.length
           ? `<div class="tt-series-secondary tabular"><span>${escapeHtml(memParts.join(" · "))}</span><span>${escapeHtml(eng.offload_summary || "")}</span></div>`
@@ -3770,7 +3987,7 @@
 
     dom.tooltip.innerHTML = `
       <div class="tt-header">
-        <span class="tt-title">${escapeHtml(card.model)} · ${visibleEngines.length} 系列比較 (${escapeHtml(baseMeta?.short_label || "Latest")})</span>
+        <span class="tt-title">${escapeHtml(I18N.ttEngCompareTitle(card.model, visibleEngines.length, baseMeta?.short_label || "Latest"))}</span>
         <span class="tt-c-badge">c = ${cVal} · ${escapeHtml(metricMeta.label)}</span>
       </div>
       ${blocks}
@@ -3817,7 +4034,7 @@
     const offloadText =
       typeof eng.offload_summary === "string" && eng.offload_summary.trim()
         ? eng.offload_summary.trim()
-        : "なし";
+        : I18N.noneText;
     const rssText =
       typeof eng.host_rss_gib === "number" && Number.isFinite(eng.host_rss_gib)
         ? `RSS ${formatNum(eng.host_rss_gib, 2)} GiB`
@@ -3829,26 +4046,26 @@
           ${renderEngineSwatchHtml(eng.id)}
           <span>${escapeHtml(eng.name)}</span>
         </span>
-        <span class="tt-pareto-badge ${isPareto ? "is-pareto" : "is-dominated"}">${isPareto ? "パレート最適" : "パレート外"}</span>
+        <span class="tt-pareto-badge ${isPareto ? "is-pareto" : "is-dominated"}">${escapeHtml(isPareto ? I18N.paretoOptimalBadge : I18N.paretoDominatedBadge)}</span>
       </div>
       <div class="tt-series-block">
         <div class="tt-series-secondary">
-          <span>量子化: <span class="mono">${escapeHtml(eng.quant || "—")}</span></span>
+          <span>${escapeHtml(I18N.ttQuantLabel)} <span class="mono">${escapeHtml(eng.quant || "—")}</span></span>
         </div>
         <div class="tt-series-secondary tabular">
-          <span>モデルVRAM (KV除): <strong>${escapeHtml(modelVramText)}</strong></span>
-          <span>KV確保可能VRAM: <strong>${escapeHtml(kvAvailText)}</strong></span>
+          <span>${escapeHtml(I18N.ttModelVramLabel)} <strong>${escapeHtml(modelVramText)}</strong></span>
+          <span>${escapeHtml(I18N.ttKvAvailLabel)} <strong>${escapeHtml(kvAvailText)}</strong></span>
         </div>
         <div class="tt-series-secondary tabular">
-          <span>ホスト RAM オフロード: ${escapeHtml(offloadText)}</span>
+          <span>${escapeHtml(I18N.ttHostOffloadLabel)} ${escapeHtml(offloadText)}</span>
           <span>${escapeHtml(rssText)}</span>
         </div>
         <div class="tt-series-secondary tabular">
           <span>KLD vs BF16: <strong>${formatKld(eng.kld_vs_bf16)}</strong></span>
-          <span>Top-1 一致率: <strong>${formatNum(eng.top1_pct, 2)}%</strong></span>
+          <span>${escapeHtml(I18N.ttTop1Label)} <strong>${formatNum(eng.top1_pct, 2)}%</strong></span>
         </div>
         <div class="tt-series-secondary">
-          <span>${isPareto ? "パレートフロンティア上（省 VRAM と高精度の非劣解）" : "他の系列に省 VRAM・精度の両面で支配されています"}</span>
+          <span>${escapeHtml(isPareto ? I18N.ttParetoOnFrontier : I18N.ttParetoDominated)}</span>
         </div>
       </div>
     `;
@@ -3890,7 +4107,7 @@
     renderSummaryStrip(visibleProfiles, hiddenPrivateCount);
 
     if (!visibleProfiles.length) {
-      dom.cardsGrid.innerHTML = `<div class="empty-state">選択したフィルタ条件に一致するプロファイルがありません。</div>`;
+      dom.cardsGrid.innerHTML = `<div class="empty-state">${escapeHtml(I18N.emptyProfiles)}</div>`;
     } else {
       dom.cardsGrid.innerHTML = visibleProfiles
         .map((profile) => renderProfileCard(profile, overlayIds))
@@ -3923,7 +4140,7 @@
           s.group === "ar" ? "marker-ar" : s.group === "mtp" ? "marker-mtp" : "marker-dflash";
         const currVal = getSeriesValue(s, cVal, state.metric);
         const altVal = getSeriesValue(s, cVal, altMetric);
-        const acceptText = typeof s.mean_accept === "number" ? ` · 平均採用トークン数 ${s.mean_accept.toFixed(2)}` : "";
+        const acceptText = typeof s.mean_accept === "number" ? I18N.ttMeanAccept(s.mean_accept.toFixed(2)) : "";
 
         const compareRows = overlayIds
           .map((ovId) => {
@@ -4153,10 +4370,10 @@
         if (seriesObj?.command) {
           const ok = await copyToClipboard(seriesObj.command);
           if (ok) {
-            copyBtn.textContent = "コピー済み";
+            copyBtn.textContent = I18N.cmdCopied;
             copyBtn.classList.add("copied");
             window.setTimeout(() => {
-              copyBtn.textContent = "コピー";
+              copyBtn.textContent = I18N.cmdCopy;
               copyBtn.classList.remove("copied");
             }, 1400);
           }
@@ -4225,10 +4442,10 @@
         if (card?.command) {
           const ok = await copyToClipboard(card.command);
           if (ok) {
-            copyBtn.textContent = "コピー済み";
+            copyBtn.textContent = I18N.cmdCopied;
             copyBtn.classList.add("copied");
             window.setTimeout(() => {
-              copyBtn.textContent = "コピー";
+              copyBtn.textContent = I18N.cmdCopy;
               copyBtn.classList.remove("copied");
             }, 1400);
           }
@@ -4289,10 +4506,10 @@
         if (modeObj?.command) {
           const ok = await copyToClipboard(modeObj.command);
           if (ok) {
-            copyBtn.textContent = "コピー済み";
+            copyBtn.textContent = I18N.cmdCopied;
             copyBtn.classList.add("copied");
             window.setTimeout(() => {
-              copyBtn.textContent = "コピー";
+              copyBtn.textContent = I18N.cmdCopy;
               copyBtn.classList.remove("copied");
             }, 1400);
           }
@@ -4378,10 +4595,10 @@
         if (engObj?.command) {
           const ok = await copyToClipboard(engObj.command);
           if (ok) {
-            copyBtn.textContent = "コピー済み";
+            copyBtn.textContent = I18N.cmdCopied;
             copyBtn.classList.add("copied");
             window.setTimeout(() => {
-              copyBtn.textContent = "コピー";
+              copyBtn.textContent = I18N.cmdCopy;
               copyBtn.classList.remove("copied");
             }, 1400);
           }
@@ -4541,7 +4758,7 @@
     try {
       const manifestResp = await fetch("data/manifest.json", { cache: "no-store" });
       if (!manifestResp.ok) {
-        throw new Error(`manifest.json 読み込み失敗 (HTTP ${manifestResp.status})`);
+        throw new Error(I18N.errManifestLoad(manifestResp.status));
       }
       const manifest = await manifestResp.json();
       state.manifest = manifest;
@@ -4557,11 +4774,11 @@
       const loaded = await Promise.all(
         manifest.snapshots.map(async (snapMeta) => {
           if (!/^data\/snapshots\/[a-zA-Z0-9_-]+\.json$/.test(snapMeta.file)) {
-            throw new Error("スナップショットのファイル名が不正です");
+            throw new Error(I18N.errInvalidSnapFile);
           }
           const r = await fetch(snapMeta.file, { cache: "no-store" });
           if (!r.ok) {
-            throw new Error(`${snapMeta.file} 読み込み失敗 (HTTP ${r.status})`);
+            throw new Error(I18N.errSnapLoad(snapMeta.file, r.status));
           }
           const data = await r.json();
           return [snapMeta.id, data];
@@ -4579,7 +4796,7 @@
 
       if (manifest.data_mode === "prototype_dummy") {
         dom.dataModeBadge.hidden = false;
-        dom.dataModeBadge.title = manifest.notice || "試作・ダミーデータ表示中";
+        dom.dataModeBadge.title = manifest.notice || I18N.prototypeBadgeFallback;
       } else {
         dom.dataModeBadge.hidden = true;
       }
@@ -4598,9 +4815,9 @@
     } catch (err) {
       dom.cardsGrid.innerHTML = `
         <div class="empty-state">
-          <p><strong>データの読み込みに失敗しました</strong></p>
+          <p><strong>${escapeHtml(I18N.errDataLoadTitle)}</strong></p>
           <p class="mono">${escapeHtml(err.message || String(err))}</p>
-          <p>HTTP サーバー経由でアクセスしているか確認してください。</p>
+          <p>${I18N.errDataLoadHint}</p>
         </div>
       `;
     }
