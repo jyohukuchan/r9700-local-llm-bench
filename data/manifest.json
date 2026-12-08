@@ -1,7 +1,7 @@
 {
   "data_mode": "measured",
-  "default_snapshot_id": "2026-12-08_158af78e",
-  "notice": "公開対象の測定構成を掲載しています（1× R9700 他エンジン比較7系列は Option B 統一条件 pp2048→tg1024 [think≤512 + code≥512・<10 tok/s/user 打切] にて shelf 158af78e 再実測、6構成 1× R9700・KV階層化・マルチターンは shelf ed01e320 4.01 bpw 実測／2×・4× R9700 構成は 2026-12-07 pp512→tg256 実測値を引き継ぎ）。",
+  "default_snapshot_id": "2026-12-08_a515cf6c",
+  "notice": "公開対象の測定構成を掲載しています（4× R9700 Hy4-Flash 2構成は shelf a515cf6c にて再実測 [pp512→tg256・Engram 100%常駐・<10 tok/s/user 打切基準適用]、1× R9700 他エンジン比較7系列は Option B 統一条件 pp2048→tg1024 [think≤512 + code≥512・<10 tok/s/user 打切] にて shelf 158af78e 実測、6構成 1× R9700・KV階層化・マルチターンは shelf ed01e320 4.01 bpw 実測／2× R9700 Qwen4-35B・4× R9700 Qwen3.8-Flash-Next は 2026-12-07 pp512→tg256 実測値を引き継ぎ）。",
   "project": "shelf",
   "schema_version": "1.1",
   "title": "R9700 Local LLM Benchmark",
@@ -20,24 +20,34 @@
   ],
   "snapshots": [
     {
+      "commit": "a515cf6c",
+      "date": "2026-12-08",
+      "file": "data/snapshots/2026-12-08_a515cf6c.json",
+      "id": "2026-12-08_a515cf6c",
+      "label": "Latest (2026-12-08)",
+      "note": "2026-12-08 の測定結果（4× R9700 Hy4-Flash 2構成を shelf a515cf6c で再実測 [pp512→tg256・Engram 100%常駐・<10 tps/user 打切基準適用]／1× R9700 他エンジン比較7系列 Option B pp2048→tg1024 は shelf 158af78e 引き継ぎ／6構成 1× R9700・KV/マルチターンは ed01e320 引き継ぎ／2× R9700・4× R9700 Qwen3.8-Flash-Next は 2026-12-07 996383a0 引き継ぎ）",
+      "role": "latest",
+      "short_label": "Latest"
+    },
+    {
       "commit": "158af78e",
       "date": "2026-12-08",
       "file": "data/snapshots/2026-12-08_158af78e.json",
       "id": "2026-12-08_158af78e",
-      "label": "Latest (2026-12-08)",
+      "label": "同日 (2026-12-08 · 158af78e)",
       "note": "2026-12-08 の測定結果（shelf 158af78e · 4.01 bpw Hybrid HC: 1× R9700 他エンジン比較7系列 Option B pp2048→tg1024 実測 [think≤512 + code≥512・<10 tps/user 打切]／6構成 1× R9700・KV/マルチターンは ed01e320 引き継ぎ／2×・4× R9700 は 2026-12-07 pp512→tg256 引き継ぎ）",
-      "role": "latest",
-      "short_label": "Latest"
+      "role": "history",
+      "short_label": "158af78e"
     },
     {
       "commit": "ed01e320",
       "date": "2026-12-08",
       "file": "data/snapshots/2026-12-08_ed01e320.json",
       "id": "2026-12-08_ed01e320",
-      "label": "同日 (2026-12-08)",
+      "label": "同日 (2026-12-08 · ed01e320)",
       "note": "2026-12-08 の測定結果（shelf ed01e320 · 4.01 bpw Hybrid HC: 1× R9700 統一 pp2048→tg512 実測／2×・4× R9700 は 2026-12-07 pp512→tg256 引き継ぎ）",
       "role": "history",
-      "short_label": "同日"
+      "short_label": "ed01e320"
     },
     {
       "commit": "996383a0",
