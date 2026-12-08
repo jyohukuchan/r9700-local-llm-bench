@@ -1,7 +1,7 @@
 {
   "data_mode": "measured",
-  "default_snapshot_id": "2026-12-08_a515cf6c",
-  "notice": "公開対象の測定構成を掲載しています（4× R9700 Hy4-Flash 2構成は shelf a515cf6c にて再実測 [pp512→tg256・Engram 100%常駐・<10 tok/s/user 打切基準適用]、1× R9700 他エンジン比較7系列は Option B 統一条件 pp2048→tg1024 [think≤512 + code≥512・<10 tok/s/user 打切] にて shelf 158af78e 実測、6構成 1× R9700・KV階層化・マルチターンは shelf ed01e320 4.01 bpw 実測／2× R9700 Qwen4-35B・4× R9700 Qwen3.8-Flash-Next は 2026-12-07 pp512→tg256 実測値を引き継ぎ）。",
+  "default_snapshot_id": "2026-12-08_65c57dfd",
+  "notice": "公開対象の測定構成を掲載しています（4× R9700 Hy4-Flash 2構成は shelf 65c57dfd にて再実測 [pp512→tg256・Engram 100%常駐・<10 tok/s/user 打切基準適用]、1× R9700 他エンジン比較7系列は Option B 統一条件 pp2048→tg1024 [think≤512 + code≥512・<10 tok/s/user 打切] にて shelf 158af78e 実測、6構成 1× R9700・KV階層化・マルチターンは shelf ed01e320 4.01 bpw 実測／2× R9700 Qwen4-35B・4× R9700 Qwen3.8-Flash-Next は 2026-12-07 pp512→tg256 実測値を引き継ぎ）。",
   "project": "shelf",
   "schema_version": "1.1",
   "title": "R9700 Local LLM Benchmark",
@@ -20,14 +20,24 @@
   ],
   "snapshots": [
     {
+      "commit": "65c57dfd",
+      "date": "2026-12-08",
+      "file": "data/snapshots/2026-12-08_65c57dfd.json",
+      "id": "2026-12-08_65c57dfd",
+      "label": "Latest (2026-12-08)",
+      "note": "2026-12-08 の測定結果（4× R9700 Hy4-Flash 2構成を shelf 65c57dfd で再実測 [pp512→tg256・Engram 100%常駐・<10 tps/user 打切基準適用]／1× R9700 他エンジン比較7系列 Option B pp2048→tg1024 は shelf 158af78e 引き継ぎ／6構成 1× R9700・KV/マルチターンは ed01e320 引き継ぎ／2× R9700・4× R9700 Qwen3.8-Flash-Next は 2026-12-07 996383a0 引き継ぎ）",
+      "role": "latest",
+      "short_label": "Latest"
+    },
+    {
       "commit": "a515cf6c",
       "date": "2026-12-08",
       "file": "data/snapshots/2026-12-08_a515cf6c.json",
       "id": "2026-12-08_a515cf6c",
-      "label": "Latest (2026-12-08)",
+      "label": "同日 (2026-12-08 · a515cf6c)",
       "note": "2026-12-08 の測定結果（4× R9700 Hy4-Flash 2構成を shelf a515cf6c で再実測 [pp512→tg256・Engram 100%常駐・<10 tps/user 打切基準適用]／1× R9700 他エンジン比較7系列 Option B pp2048→tg1024 は shelf 158af78e 引き継ぎ／6構成 1× R9700・KV/マルチターンは ed01e320 引き継ぎ／2× R9700・4× R9700 Qwen3.8-Flash-Next は 2026-12-07 996383a0 引き継ぎ）",
-      "role": "latest",
-      "short_label": "Latest"
+      "role": "history",
+      "short_label": "a515cf6c"
     },
     {
       "commit": "158af78e",
