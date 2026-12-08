@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="ja" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>再現パッケージ — R9700 Local LLM Benchmark</title>
+  <link rel="stylesheet" href="../styles.css" />
+</head>
+<body>
+  <div class="repro-shell">
+    <header class="site-header">
+      <div class="header-left">
+        <div class="brand-text">
+          <div class="title-line">
+            <h1>再現パッケージ — R9700 Local LLM Benchmark</h1>
+          </div>
+          <p class="subtitle">AMD Radeon AI PRO R9700（32 GiB, gfx1201）ベンチマークの完全再現用スクリプト・設定テンプレート・パッチ・評価コーパス一覧</p>
+        </div>
+      </div>
+      <div class="header-right">
+        <a class="icon-btn repro-link" href="./REPRODUCE.md">手順書 (REPRODUCE.md) を開く</a>
+        <a class="icon-btn lang-link" href="../index.html">ダッシュボードへ戻る</a>
+      </div>
+    </header>
+
+    <section class="repro-hero">
+      <p>以下のファイルはすべてホスト固有パスを排除し、ベンチマーク本体から自動生成・同期された公開再現キットです。Option B 統一速度プロトコル（pp2048 -&gt; tg1024・think&lt;=512 + 実コード&gt;=512・&lt;10.0 tok/s/user 早期打ち切り）および公式 Qwen/Qwen4-35B-A3B BF16 参照に対する全語彙 FP64 KLD / Top-1 評価を独立に再現できます。</p>
+      <div class="repro-meta-pills">
+        <span class="repro-pill">Option B: pp2048 -&gt; tg1024</span>
+        <span class="repro-pill">think&lt;=512 + code&gt;=512</span>
+        <span class="repro-pill">cutoff &lt; 10.0 tok/s/user</span>
+        <span class="repro-pill">cases.json: 8 cases / 20,841 tok</span>
+        <span class="repro-pill">KLD FP64 (No PPL)</span>
+      </div>
+      <p><strong>クイックスタート</strong></p>
+      <pre class="repro-quickstart">PYTHONPATH=. python3 -m repro.run_bench verify-cases
+PYTHONPATH=. python3 -m repro.run_bench print-cmd --engine shelf
+PYTHONPATH=. python3 -m repro.run_bench speed --engine shelf --base-url http://127.0.0.1:18195 --model qwen4-35b-a3b
+python3 repro/generate_bf16_ref.py --out-dir ./bf16_ref</pre>
+    </section>
+
+    <main>
+      <section class="repro-group">
+        <h2>手順書・マニフェスト・評価コーパス</h2>
+        <table class="repro-table">
+          <thead>
+            <tr>
+              <th>ファイル</th>
+              <th>概要</th>
+              <th class="repro-size">サイズ</th>
+              <th class="repro-actions">取得</th>
+            </tr>
+          </thead>
+          <tbody>
+          <tr>
+            <td><a class="repro-file-link" href="./REPRODUCE.md">REPRODUCE.md</a></td>
+            <td>全 7 系列のビルド・モデル取得・Option B 速度計測・KLD/KV/PLE 精度検証・Section 2/3/4 までの完全再現手順書。</td>
+            <td class="repro-size">26.6 KiB</td>
+            <td class="repro-actions"><a class="repro-dl-btn" href="./REPRODUCE.md" download>ダウンロード</a></td>
+          </tr>
+          <tr>
+            <td><a class="repro-file-link" href="./engine_specs.json">engine_specs.json</a></td>
+            <td>全 7 系列および Section 2/3/4 の公開リポジトリ URL・コミット SHA・HF モデル・起動/KLD テンプレートを格納した機械可読マニフェスト。</td>
+            <td class="repro-size">25.7 KiB</td>
+            <td class="repro-actions"><a class="repro-dl-btn" href="./engine_specs.json" download>ダウンロード</a></td>
+          </tr>
+          <tr>
+            <td><a class="repro-file-link" href="./cases.json">cases.json</a></td>
+            <td>KLD 評価用トークン ID コーパス（自作合成 8 ケース・計 20,841 トークン・SHA-256 検証済み）。</td>
+            <td class="repro-size">277.8 KiB</td>
+            <td class="repro-actions"><a class="repro-dl-btn" href="./cases.json" download>ダウンロード</a></td>
+          </tr>
+          <tr>
+            <td><a class="repro-file-link" href="./expected_bf16_ref_meta.json">expected_bf16_ref_meta.json</a></td>
+            <td>BF16 参照 logits の整合性検証用メタデータ（モデル revision・語彙数・各ケースのトークン SHA-256）。</td>
+            <td class="repro-size">3.4 KiB</td>
+            <td class="repro-actions"><a class="repro-dl-btn" href="./expected_bf16_ref_meta.json" download>ダウンロード</a></td>
+          </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="repro-group">
+        <h2>ポータブル Python ベンチマークモジュール</h2>
+        <table class="repro-table">
+          <thead>
+            <tr>
+              <th>ファイル</th>
+              <th>概要</th>
+              <th class="repro-size">サイズ</th>
+              <th class="repro-actions">取得</th>
+            </tr>
+          </thead>
+          <tbody>
+          <tr>
+            <td><a class="repro-file-link" href="./run_bench.py">run_bench.py</a></td>
+            <td>単体実行可能な統合 CLI（python3 -m repro.run_bench speed | kld | print-cmd | verify-cases）。</td>
+            <td class="repro-size">15.9 KiB</td>
+            <td class="repro-actions"><a class="repro-dl-btn" href="./run_bench.py" download>ダウンロード</a></td>
+          </tr>
+          <tr>
+            <td><a class="repro-file-link" href="./speed_bench.py">speed_bench.py</a></td>
+            <td>Option B 対応 OpenAI ストリーミング速度計測クライアント（16 コーディング課題・思考/本文分離・コード検証・早期打ち切り）。</td>
+            <td class="repro-size">44.7 KiB</td>
+            <td class="repro-actions"><a class="repro-dl-btn" href="./speed_bench.py" download>ダウンロード</a></td>
+          </tr>
+          <tr>
+            <td><a class="repro-file-link" href="./cutoff.py">cutoff.py</a></td>
+            <td>全ベンチマーク共通の &lt; 10.0 tok/s/user 早期打ち切り判定モジュール。</td>
+            <td class="repro-size">2.4 KiB</td>
+            <td class="repro-actions"><a class="repro-dl-btn" href="./cutoff.py" download>ダウンロード</a></td>
+          </tr>
+          <tr>
+            <td><a class="repro-file-link" href="./kld_eval.py">kld_eval.py</a></td>
+            <td>BF16 参照 logits に対する全語彙 FP64 KLD / Top-1 統一評価モジュール（PPL 完全除外）。</td>
+            <td class="repro-size">14.9 KiB</td>
+            <td class="repro-actions"><a class="repro-dl-btn" href="./kld_eval.py" download>ダウンロード</a></td>
+          </tr>
+          <tr>
+            <td><a class="repro-file-link" href="./generate_bf16_ref.py">generate_bf16_ref.py</a></td>
+            <td>公式 Qwen/Qwen4-35B-A3B から BF16 参照 logits.safetensors をローカル生成するスクリプト（80 GiB 級 GPU 単体/マルチ GPU 対応）。</td>
+            <td class="repro-size">25.5 KiB</td>
+            <td class="repro-actions"><a class="repro-dl-btn" href="./generate_bf16_ref.py" download>ダウンロード</a></td>
+          </tr>
+          <tr>
+            <td><a class="repro-file-link" href="./bench_config.py">bench_config.py</a></td>
+            <td>ホスト非依存のプロトコル定数・KV 実効 bpw 定義・エンジン仕様モジュール。</td>
+            <td class="repro-size">9.4 KiB</td>
+            <td class="repro-actions"><a class="repro-dl-btn" href="./bench_config.py" download>ダウンロード</a></td>
+          </tr>
+          <tr>
+            <td><a class="repro-file-link" href="./__init__.py">__init__.py</a></td>
+            <td>サイトルートから python3 -m repro.run_bench を直接実行するためのパッケージ初期化ファイル。</td>
+            <td class="repro-size">151 B</td>
+            <td class="repro-actions"><a class="repro-dl-btn" href="./__init__.py" download>ダウンロード</a></td>
+          </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="repro-group">
+        <h2>エンジン設定テンプレート・パッチ</h2>
+        <table class="repro-table">
+          <thead>
+            <tr>
+              <th>ファイル</th>
+              <th>概要</th>
+              <th class="repro-size">サイズ</th>
+              <th class="repro-actions">取得</th>
+            </tr>
+          </thead>
+          <tbody>
+          <tr>
+            <td><a class="repro-file-link" href="./configs/radiance_bench.yaml">configs/radiance_bench.yaml</a></td>
+            <td>Radiance v2.6.0 速度ベンチサーバー設定テンプレート（${ENV_VAR} プレースホルダ形式）。</td>
+            <td class="repro-size">268 B</td>
+            <td class="repro-actions"><a class="repro-dl-btn" href="./configs/radiance_bench.yaml" download>ダウンロード</a></td>
+          </tr>
+          <tr>
+            <td><a class="repro-file-link" href="./configs/radiance_kld.yaml">configs/radiance_kld.yaml</a></td>
+            <td>Radiance v2.6.0 KLD / KV 量子化精度スイープ設定テンプレート。</td>
+            <td class="repro-size">430 B</td>
+            <td class="repro-actions"><a class="repro-dl-btn" href="./configs/radiance_kld.yaml" download>ダウンロード</a></td>
+          </tr>
+          <tr>
+            <td><a class="repro-file-link" href="./configs/strata_q4lite_bench.json">configs/strata_q4lite_bench.json</a></td>
+            <td>Strata (Balanced) strata-q4-lite 速度ベンチ設定テンプレート。</td>
+            <td class="repro-size">407 B</td>
+            <td class="repro-actions"><a class="repro-dl-btn" href="./configs/strata_q4lite_bench.json" download>ダウンロード</a></td>
+          </tr>
+          <tr>
+            <td><a class="repro-file-link" href="./configs/strata_q4lite_component.json">configs/strata_q4lite_component.json</a></td>
+            <td>Strata server.py で --parallel 16 を有効化するためのローカル無署名コンポーネントマニフェスト雛形。</td>
+            <td class="repro-size">478 B</td>
+            <td class="repro-actions"><a class="repro-dl-btn" href="./configs/strata_q4lite_component.json" download>ダウンロード</a></td>
+          </tr>
+          <tr>
+            <td><a class="repro-file-link" href="./configs/strata_gsq_rco_bench.json">configs/strata_gsq_rco_bench.json</a></td>
+            <td>Strata (GSQ-RCO IQ3_S) 速度ベンチ設定テンプレート。</td>
+            <td class="repro-size">597 B</td>
+            <td class="repro-actions"><a class="repro-dl-btn" href="./configs/strata_gsq_rco_bench.json" download>ダウンロード</a></td>
+          </tr>
+          <tr>
+            <td><a class="repro-file-link" href="./patches/strata_q4lite_iq2s_and_spec_logits.patch">patches/strata_q4lite_iq2s_and_spec_logits.patch</a></td>
+            <td>Strata 用 2 箇所パッチ（iq_kernels.cu の IQ2_S X(22) 追加、generate.cpp の投機経路 logits 書き出し対応）。</td>
+            <td class="repro-size">1.8 KiB</td>
+            <td class="repro-actions"><a class="repro-dl-btn" href="./patches/strata_q4lite_iq2s_and_spec_logits.patch" download>ダウンロード</a></td>
+          </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="repro-group">
+        <h2>全語彙 Logits 抽出ツール</h2>
+        <table class="repro-table">
+          <thead>
+            <tr>
+              <th>ファイル</th>
+              <th>概要</th>
+              <th class="repro-size">サイズ</th>
+              <th class="repro-actions">取得</th>
+            </tr>
+          </thead>
+          <tbody>
+          <tr>
+            <td><a class="repro-file-link" href="./tools/llama_dump_logits.cpp">tools/llama_dump_logits.cpp</a></td>
+            <td>libllama.so とリンクして全語彙 FP32 logits を抽出する C++17 ツール。</td>
+            <td class="repro-size">6.7 KiB</td>
+            <td class="repro-actions"><a class="repro-dl-btn" href="./tools/llama_dump_logits.cpp" download>ダウンロード</a></td>
+          </tr>
+          <tr>
+            <td><a class="repro-file-link" href="./tools/strata_q4lite_dump_logits.cpp">tools/strata_q4lite_dump_logits.cpp</a></td>
+            <td>Strata .strata v1.2 向け単体全語彙 FP32 logits 抽出ツール。</td>
+            <td class="repro-size">6.2 KiB</td>
+            <td class="repro-actions"><a class="repro-dl-btn" href="./tools/strata_q4lite_dump_logits.cpp" download>ダウンロード</a></td>
+          </tr>
+          <tr>
+            <td><a class="repro-file-link" href="./tools/yasakani_dump_logits.py">tools/yasakani_dump_logits.py</a></td>
+            <td>YASAKANI libyskn_qwen4.so C ABI 経由で全語彙 FP32 logits を抽出する Python ツール。</td>
+            <td class="repro-size">10.2 KiB</td>
+            <td class="repro-actions"><a class="repro-dl-btn" href="./tools/yasakani_dump_logits.py" download>ダウンロード</a></td>
+          </tr>
+          <tr>
+            <td><a class="repro-file-link" href="./tools/hipfire_qwen4_dump_logits.rs">tools/hipfire_qwen4_dump_logits.rs</a></td>
+            <td>hipfire-arch-qwen4 向け全語彙 FP32 logits 抽出 Rust example。</td>
+            <td class="repro-size">16.8 KiB</td>
+            <td class="repro-actions"><a class="repro-dl-btn" href="./tools/hipfire_qwen4_dump_logits.rs" download>ダウンロード</a></td>
+          </tr>
+          <tr>
+            <td><a class="repro-file-link" href="./tools/radiance_kld_convert.py">tools/radiance_kld_convert.py</a></td>
+            <td>BF16 logits.safetensors を Radiance radiance-kld-1 形式へ変換し、結果レポートを集計するツール。</td>
+            <td class="repro-size">9.4 KiB</td>
+            <td class="repro-actions"><a class="repro-dl-btn" href="./tools/radiance_kld_convert.py" download>ダウンロード</a></td>
+          </tr>
+          </tbody>
+        </table>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="footer-left">
+        <a class="footer-link" href="../index.html">ダッシュボードへ戻る</a>
+        <span class="footer-sep" aria-hidden="true">·</span>
+        <a class="footer-link" href="./REPRODUCE.md">REPRODUCE.md</a>
+      </div>
+      <div class="footer-right">
+        <span>静的 HTML/CSS のみ · インラインスクリプト不使用 · ホストパス非含有 · モデル重み非再配布</span>
+      </div>
+    </footer>
+  </div>
+</body>
+</html>

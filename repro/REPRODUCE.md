@@ -1,0 +1,362 @@
+# R9700 Local LLM Benchmark — 再現手順書 (`REPRODUCE.md`)
+
+本ディレクトリ（`repro/`）には、**AMD Radeon AI PRO R9700（32 GiB, `gfx1201`）** 上で実施した全ベンチマークを第三者が独立に再現するためのスクリプト・設定テンプレート・パッチ・評価入力トークン列（`cases.json`）をホスト非依存の形で一式同梱しています。
+
+- [再現キット一覧ページ (`repro/index.html`)](./index.html)
+- [ダッシュボードトップ (`../index.html`)](../index.html)
+
+---
+
+## 1. 評価プロトコル概要
+
+### 1.1 速度ベンチマーク（Option B 統一コーディング負荷）
+すべての比較エンジン（全 7 系列・6 エンジン）に対し、OpenAI 互換 `/v1/chat/completions` ストリーミング API 経由で共通クライアント（[`repro/speed_bench.py`](./speed_bench.py)）から同一プロトコルを実行します。
+
+- **同時実行スイープ（`concurrency_sweep`）**: `c = 1, 2, 4, 8, 16`
+  - **入出力長**: `pp2048 -> tg1024`（入力約 2,048 トークン、最大出力 1,024 トークン、`temperature = 0.0`）
+  - **Option B 思考予算制御**: `reasoning_effort = "high"` を全エンジン統一で送信し、各エンジンのネイティブ思考上限パラメータにより **`think <= 512` + 実コード `>= 512`** を保証します:
+    - `shelf`: `reserve_answer_tokens: true`（`max_tokens=1024` で思考上限 512）
+    - `llama.cpp` / `radiance` / `strata_balanced` / `strata_gsq_rco`: `reasoning_budget_tokens: 512`
+    - `hipfire`: `max_think_tokens: 512`
+    - `yasakani`: `thinking_budget: 512`（`ignore_eos` は思考予算を無効化するため必ず `false`）
+  - **プロンプト多様性**: 16 種類の実装＋単体テスト課題（Python / C++20 / Rust / TypeScript）をリクエスト単位でローテーションし、固有の `request_id` を埋め込んでプリフィックスキャッシュの影響を排除します。
+  - **コード出力検証ゲート**: ストリーミングチャンクを `reasoning_content`（またはインライン `<think>...</think>`）と `content` に分離集計し、本文に実コード構文が含まれることを自動検証します。
+  - **反復回数**: `c = 1, 2` は各 2 回、`c = 4, 8, 16` は各 1 回の中央値。
+  - **共通早期打ち切り規則（`< 10.0 tok/s/user`）**: 同時実行数 `c` を昇順に計測し、`user_decode_tps < 10.0` を下回った時点で上位の同時実行数（例: `c = 8, 16`）をスキップ（`skipped_low_user_tps: true`）します（[`repro/cutoff.py`](./cutoff.py)）。
+  - **`shelf` 2 プロファイル分割**: 32 GiB VRAM 内で高効率なプリフィルと高並列を両立するため、`c <= 4` + 長文 `ctx_sweep` は `--max-concurrent-requests 4 --prefill-chunk 4096 --max-num-batched-tokens 4096`、`c >= 8` は `--max-concurrent-requests 16 --prefill-chunk 2048 --max-num-batched-tokens 2048` で起動します。
+- **長文コンテキストスイープ（`ctx_sweep`）**: `2Ki (2048)` / `16Ki (16384)` / `128Ki (131072)`、`c = 1`
+  - **出力長・思考設定**: `tg = 128`、`chat_template_kwargs: {"enable_thinking": false}`（`reasoning_effort` 非付与）で純粋なプリフィル・長文デコードスケーリングを計測します。
+  - **反復回数**: `2Ki`・`16Ki` 各 2 回、`128Ki` 1 回。
+
+### 1.2 量子化精度評価（全語彙 FP64 KLD & Top-1・PPL 完全除外）
+- 参照モデル: 公式 [`Qwen/Qwen4-35B-A3B`](https://huggingface.co/Qwen/Qwen4-35B-A3B)（固定リビジョン `849378c8db0d4537b7c6731738147378729d8920`、`bfloat16`、`attn_implementation="eager"`、`use_cache=False`）。
+- 評価指標: 全語彙（`vocab_size = 248,320`）に対する **FP64 KL ダイバージェンス `KL(softmax(ref_bf16) || softmax(cand))`** および **Top-1 トークン一致率**（パープレキシティ PPL は意図的に除外）。
+- 評価コーパス: 同梱の [`repro/cases.json`](./cases.json)（自作合成 8 ケース・計 20,841 トークン、SHA-256 `b2bc9f51fac0c513dddce42ffcaebc501cee4fa4e820420b19ec2d61df171827`）。
+  - **Core 6（計 4,325 トークン）**: `en_prose_129` (751), `ja_prose_129` (657), `zh_tech_257` (730), `sql_code_1025` (1,555), `arithmetic_65` (55), `structured_257` (577)
+  - **Long 8K（計 16,516 トークン）**: `rust_code_257` (8,256), `python_code_513` (8,260)
+- **KV 量子化精度スイープ**: 各エンジンで非圧縮ベースライン（`bf16`/`f16`/`fp16`）および各量子化 KV 形式を精度専用で比較。実効 bpw は `非圧縮ビット幅 × 形式バイト数 ÷ 同一エンジンの非圧縮バイト数`（`hipfire` のみ `bf16` 指定が FP32 保存のため基準 32 bit、他は 16 bit）。
+- **PLE / N-gram 量子化精度スイープ**: 各エンジンで KV 形式を固定し、対応する PLE 形式（例: `bf16`, `q8_0`, `q5_1`, `iq4_nl`, `q4`, `ple8`, `ple4`）のみを変更して KLD / Top-1 を比較。
+
+---
+
+## 2. 環境前提・共通変数
+
+| 項目 | 測定環境 |
+| --- | --- |
+| GPU | AMD Radeon AI PRO R9700（32 GiB VRAM, `gfx1201`） |
+| ROCm | ROCm 10.2（環境変数 `$ROCM_PATH` にインストール先を設定） |
+| OS | Linux 24.04 LTS |
+| Python | Python 3.11+（速度ベンチは標準ライブラリのみ。KLD 集計・BF16 参照生成には `numpy`, `torch`, `safetensors`, `transformers`, `accelerate` が必要） |
+
+以降のコマンド例では、ホスト固有パスを避けるため以下の環境変数を使用します。
+
+```bash
+export ROCM_PATH="${ROCM_PATH:-/usr/local/rocm}"      # ご自身の ROCm 10.2 インストール先へ設定
+export WORKDIR="$PWD/r9700_bench_work"                # 作業用ディレクトリ
+export REPRO_DIR="$PWD/repro"                         # 本 repro/ ディレクトリ
+export R9700_DEVICE="0"                               # 対象 R9700 の GPU インデックスまたは UUID
+export HSA_ENABLE_SDMA=0
+export LD_LIBRARY_PATH="$ROCM_PATH/lib:${LD_LIBRARY_PATH:-}"
+mkdir -p "$WORKDIR"
+```
+
+---
+
+## 3. クイックスタート（同梱 CLI）
+
+サイトルート（`repro/` の親ディレクトリ）から外部依存なしで実行できます。
+
+```bash
+# 1. 同梱 cases.json の SHA-256 と全 8 ケース・20,841 トークンの整合性を検証（CPU のみ・標準ライブラリのみ）
+PYTHONPATH=. python3 -m repro.run_bench verify-cases
+
+# 2. 各エンジンのビルド・モデル・速度・KLD コマンドテンプレートを JSON で確認
+PYTHONPATH=. python3 -m repro.run_bench print-cmd --engine shelf
+PYTHONPATH=. python3 -m repro.run_bench print-cmd --engine yasakani --section speed
+PYTHONPATH=. python3 -m repro.run_bench print-cmd --section section2
+
+# 3. 起動済み OpenAI 互換サーバーに対して Option B 速度マトリクスを実行
+PYTHONPATH=. python3 -m repro.run_bench speed \
+  --engine shelf \
+  --base-url http://127.0.0.1:18195 \
+  --model qwen4-35b-a3b \
+  --out "$WORKDIR/shelf_speed.json"
+
+# 4. ローカル生成した BF16 参照 logits に対してダンプ済み logits の FP64 KLD / Top-1 を集計
+PYTHONPATH=. python3 -m repro.run_bench kld \
+  --bf16-dir "$WORKDIR/bf16_ref" \
+  --dump-dir "$WORKDIR/shelf_dumps" \
+  --format psqual \
+  --out "$WORKDIR/shelf_kld.json"
+```
+
+---
+
+## 4. 全 7 系列（6 エンジン）のリポジトリ・ビルド・モデル・起動手順
+
+詳細な機械可読マニフェストは [`repro/engine_specs.json`](./engine_specs.json) を参照してください。
+
+| 系列 ID | 公開リポジトリ | コミット SHA | 公開モデル（HuggingFace） | 同梱設定 / パッチ / Logits ツール |
+| --- | --- | --- | --- | --- |
+| `shelf` | `https://github.com/kusuriya-labs/shelf` | `158af78ec9868efcc27dfa1db8508ce2464b5574` | `kusuriya-labs/Qwen4-35B-A3B-EXL3-INT8-4bpw` (`20f3151cdeae`) + `kusuriya-labs/Qwen4-35B-A3B-PLE-Ngram4` (`d56104d421c1`) | パッチなし / 標準 `shelf-bench quality --dump-prefill` |
+| `llama.cpp` | `https://github.com/ggml-org/llama.cpp` | `aa16847d7c49c1094d076dc8e1cdd2413b485a98` | `unsloth/Qwen4-35B-A3B-GGUF` (`85a51187d937`) | [`tools/llama_dump_logits.cpp`](./tools/llama_dump_logits.cpp) |
+| `radiance` | `https://codeberg.org/StillDeadcode/radiance` | `9daa52a91e309dd98982d2e9cb3209eae2bbc734` | `davetha/Qwen4-35B-A3B-Radiance-IQ4R-V4` (`f661a8896662`) | [`configs/radiance_bench.yaml`](./configs/radiance_bench.yaml), [`configs/radiance_kld.yaml`](./configs/radiance_kld.yaml), [`tools/radiance_kld_convert.py`](./tools/radiance_kld_convert.py) |
+| `strata_balanced` | `https://github.com/Niko1221/Strata` | `7f7dda380ce302f21439c5ad7f94d854f6048afd` | `strata-engine/Qwen4-35B-A3B-Strata` (`e41f36377985`) | [`configs/strata_q4lite_bench.json`](./configs/strata_q4lite_bench.json), [`configs/strata_q4lite_component.json`](./configs/strata_q4lite_component.json), [`tools/strata_q4lite_dump_logits.cpp`](./tools/strata_q4lite_dump_logits.cpp) |
+| `strata_gsq_rco` | `https://github.com/Niko1221/Strata` | `7f7dda380ce302f21439c5ad7f94d854f6048afd` | `ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF` (`e16ce2d2a5dd`) + ローカル変換 3 ステップ | [`patches/strata_q4lite_iq2s_and_spec_logits.patch`](./patches/strata_q4lite_iq2s_and_spec_logits.patch), [`configs/strata_gsq_rco_bench.json`](./configs/strata_gsq_rco_bench.json) |
+| `yasakani` | `https://github.com/yasakani-dev/yasakani` | `1547eb2098ffe2c98b257637385ff74cce2ac68c` | `yasakani-dev/Qwen4-35B-A3B-YASAKANI` (`20fc66ac7e7f`) | [`tools/yasakani_dump_logits.py`](./tools/yasakani_dump_logits.py) |
+| `hipfire` | `https://github.com/warpfront/hipfire` (`beta`) | `31867b0d4f6fe1a96a03538edf22392f9103266b` | `hipfire-models/qwen4-35b-a3b` (`93a9708c2e11`) または公式量子化コマンドでローカル生成 | [`tools/hipfire_qwen4_dump_logits.rs`](./tools/hipfire_qwen4_dump_logits.rs) |
+
+### 4.1 `shelf`
+本体 3 シャード（18.23 GiB）と PLE-Ngram4（`ngram_manifest.json` + `table_0000..0015.safetensors`, 10.10 GiB）を同一 `$MODEL_DIR` へ配置します。
+
+```bash
+# ビルド
+cmake -S "$SHELF_SRC" -B "$SHELF_BUILD" -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_CXX_COMPILER="$ROCM_PATH/lib/llvm/bin/clang++" \
+  -DCMAKE_HIP_COMPILER="$ROCM_PATH/lib/llvm/bin/clang++" \
+  -DCMAKE_PREFIX_PATH="$ROCM_PATH" -DAMDGPU_TARGETS=gfx1201 -DCMAKE_HIP_ARCHITECTURES=gfx1201 \
+  -DSHELF_ROCM_ROOT="$ROCM_PATH" -DSHELF_BUILD_BENCHMARKS=ON -DSHELF_BUILD_TESTS=OFF -DSHELF_HIP_GRAPH=ON
+cmake --build "$SHELF_BUILD" --target shelf-compute shelf-bench shelf-server-stage -j 16
+
+# 速度プロファイル 1: c=1,2,4 + ctx_sweep (prefill-chunk 4096)
+ROCR_VISIBLE_DEVICES="$R9700_DEVICE" HSA_ENABLE_SDMA=0 LD_LIBRARY_PATH="$SHELF_BUILD:$ROCM_PATH/lib" \
+  python3 "$SHELF_BUILD/shelf-server" --model-dir "$MODEL_DIR" --compute "$SHELF_BUILD/shelf-compute" \
+  --model qwen4-35b-a3b --host 127.0.0.1 --port 18195 --device 0 \
+  --max-concurrent-requests 4 --max-seq-len 131072 --max-num-batched-tokens 4096 --prefill-chunk 4096 \
+  --prefix-cache 0 --kv-cache-dtype rotg4:k4v4 --mtp --mtp-drafts 2
+# 別端末で実行:
+PYTHONPATH=. python3 -m repro.run_bench speed --engine shelf --base-url http://127.0.0.1:18195 \
+  --concurrency 1,2,4 --contexts 2048,16384,131072 --max-concurrency 4 --out "$WORKDIR/shelf_low.json"
+
+# 速度プロファイル 2: c=8,16 (prefill-chunk 2048)
+ROCR_VISIBLE_DEVICES="$R9700_DEVICE" HSA_ENABLE_SDMA=0 LD_LIBRARY_PATH="$SHELF_BUILD:$ROCM_PATH/lib" \
+  python3 "$SHELF_BUILD/shelf-server" --model-dir "$MODEL_DIR" --compute "$SHELF_BUILD/shelf-compute" \
+  --model qwen4-35b-a3b --host 127.0.0.1 --port 18195 --device 0 \
+  --max-concurrent-requests 16 --max-seq-len 131072 --max-num-batched-tokens 2048 --prefill-chunk 2048 \
+  --prefix-cache 0 --kv-cache-dtype rotg4:k4v4 --mtp --mtp-drafts 2
+# 別端末で実行:
+PYTHONPATH=. python3 -m repro.run_bench speed --engine shelf --base-url http://127.0.0.1:18195 \
+  --concurrency 8,16 --contexts none --max-concurrency 16 --out "$WORKDIR/shelf_high.json"
+```
+
+### 4.2 `llama.cpp`
+```bash
+cmake -S "$LLAMA_SRC" -B "$LLAMA_SRC/build" -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DBUILD_SHARED_LIBS=ON -DGGML_HIP=ON -DAMDGPU_TARGETS=gfx1201 -DCMAKE_HIP_ARCHITECTURES=gfx1201 \
+  -DGGML_HIP_ROCWMMA_FATTN=ON -DCMAKE_PREFIX_PATH="$ROCM_PATH" -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF
+cmake --build "$LLAMA_SRC/build" --target llama-server llama-bench llama -j 16
+g++ -O3 -std=c++17 -I"$LLAMA_SRC/include" -I"$LLAMA_SRC/ggml/include" -I"$LLAMA_SRC/common" \
+  "$REPRO_DIR/tools/llama_dump_logits.cpp" -L"$LLAMA_SRC/build/bin" -Wl,-rpath,"$LLAMA_SRC/build/bin" \
+  -lllama-common -lllama -lggml -lggml-base -lpthread -o "$LLAMA_SRC/build/bin/llama_dump_logits"
+
+# 速度サーバー
+ROCR_VISIBLE_DEVICES="$R9700_DEVICE" HSA_ENABLE_SDMA=0 LD_LIBRARY_PATH="$LLAMA_SRC/build/bin:$ROCM_PATH/lib" \
+  "$LLAMA_SRC/build/bin/llama-server" --model "$LLAMA_MODEL_GGUF" --load-mode mmap --lazy-mode on \
+  -ot per_layer_token_embd=CPU --spec-type draft-mtp --spec-draft-n-max 2 -fa on -ngl 99 \
+  -ctk q8_0 -ctv q8_0 -c 131072 -np 16 -kvu --host 127.0.0.1 --port 18191
+```
+
+### 4.3 `radiance`
+```bash
+cmake -S "$RADIANCE_SRC" -B "$RADIANCE_SRC/build" -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DRAD_BUILD_TESTS=OFF -DRAD_GPU_TARGETS=gfx1201 -DAMDGPU_TARGETS=gfx1201 \
+  -DCMAKE_HIP_ARCHITECTURES=gfx1201 -DCMAKE_PREFIX_PATH="$ROCM_PATH" -DCMAKE_HIP_COMPILER="$ROCM_PATH/llvm/bin/clang++"
+cmake --build "$RADIANCE_SRC/build" --target radiance libr4d libgeneric libquant libref libavx -j 16
+mkdir -p "$RADIANCE_SRC/build/radiance_home/architectures"
+"$ROCM_PATH/llvm/bin/clang++" -O3 -DNDEBUG -std=gnu++20 -fPIC -shared \
+  -Wno-c99-extensions -Wno-gnu-compound-literal-initializer -Wno-unused-parameter -Wno-missing-field-initializers \
+  -DRAD_DEFAULT_HOME="\"$RADIANCE_SRC/build/radiance_home\"" -I"$RADIANCE_SRC/abi" -I"$RADIANCE_SRC/build/rad_include" \
+  "$RADIANCE_SRC/arch/qwen4exp_fp8/qwen4exp_fp8.cpp" \
+  -o "$RADIANCE_SRC/build/radiance_home/architectures/qwen4exp_fp8.so"
+
+# 設定展開と速度サーバー起動
+export RADIANCE_HOME="$RADIANCE_SRC/build/radiance_home"
+export RADIANCE_MODEL_RAD="$MODEL_DIR/qwen4-35b-a3b-iq4r-v4.rad"
+envsubst < "$REPRO_DIR/configs/radiance_bench.yaml" > "$WORKDIR/radiance_bench.yaml"
+ROCR_VISIBLE_DEVICES="$R9700_DEVICE" HSA_ENABLE_SDMA=0 \
+  "$RADIANCE_SRC/build/bin/radiance" --config "$WORKDIR/radiance_bench.yaml"
+```
+
+### 4.4 `strata_balanced`（`strata-q4-lite`）
+ソースビルドの `strata-q4-lite` で `--parallel 16` を `server.py` から透過させるため、同梱の無署名マニフェスト [`configs/strata_q4lite_component.json`](./configs/strata_q4lite_component.json) を `STRATA_COMPONENTS_DIR` 配下へ配置します。
+
+```bash
+cmake -G Ninja -S "$STRATA_SRC/engine/src/q4lite" -B "$STRATA_SRC/build-hip-q4lite" \
+  -DCMAKE_BUILD_TYPE=Release -DQ4LITE_HIP=ON -DQ4LITE_HIP_ARCH=gfx1201 \
+  -DQ4LITE_VENDORED_ZSTD=ON -DCMAKE_CXX_FLAGS=-DSTRATA_GGUF_MAIN_DISABLED=1 \
+  -DCMAKE_PREFIX_PATH="$ROCM_PATH" -DCMAKE_HIP_COMPILER="$ROCM_PATH/llvm/bin/clang++"
+cmake --build "$STRATA_SRC/build-hip-q4lite" --target strata-q4-lite -j 16
+
+# Logits 抽出ツールビルド（repro/tools/strata_q4lite_dump_logits.cpp）
+g++ -O3 -DNDEBUG -std=gnu++20 -DSTRATA_GGUF_MAIN_DISABLED=1 -DQ4LITE_VERSION=\"0.1.75.2\" \
+  -DSTRATA_GDN_PAIR_GROUPED=1 -DSTRATA_KV_FP8=1 -DSTRATA_USE_HIP=1 -DSTRATA_VERIFY_MAX_T=16 \
+  -DSTRATA_WITH_LOOP=1 -DSTRATA_WMMA_GFX11=1 -DUSE_PROF_API=1 -D__HIP_PLATFORM_AMD__=1 \
+  -include "$STRATA_SRC/engine/include/strata/hip_compat/cuda_runtime.h" \
+  -I"$STRATA_SRC/build-hip-q4lite/strata_geometry" -I"$STRATA_SRC/engine/include" \
+  -I"$STRATA_SRC/engine/src/q4lite" -I"$STRATA_SRC/engine/src/ling32" \
+  -I"$STRATA_SRC/engine/include/strata/hip_compat" -isystem "$ROCM_PATH/include" \
+  -c "$REPRO_DIR/tools/strata_q4lite_dump_logits.cpp" -o "$STRATA_SRC/build-hip-q4lite/strata_q4lite_dump_logits.o"
+"$ROCM_PATH/llvm/bin/clang++" -O3 -DNDEBUG --rocm-path="$ROCM_PATH" --hip-link --offload-arch=gfx1201 \
+  "$STRATA_SRC/build-hip-q4lite/strata_q4lite_dump_logits.o" "$STRATA_SRC/build-hip-q4lite/libq4lite_gpu.a" \
+  "$STRATA_SRC/build-hip-q4lite/libq4lite_core.a" "$STRATA_SRC/build-hip-q4lite/libstrata_zstd_dec.a" \
+  -L"$ROCM_PATH/lib" -Wl,-rpath,"$ROCM_PATH/lib" -lamdhip64 -lpthread -ldl -lstdc++ -lm \
+  -o "$STRATA_SRC/build-hip-q4lite/strata_q4lite_dump_logits"
+
+# 無署名コンポーネントマニフェスト配置＋サーバー起動
+export STRATA_COMPONENTS_DIR="$WORKDIR/strata_components"
+mkdir -p "$STRATA_COMPONENTS_DIR/shapes/q4_lite/engine/0.1.75-linux-hip"
+cp "$REPRO_DIR/configs/strata_q4lite_component.json" \
+   "$STRATA_COMPONENTS_DIR/shapes/q4_lite/engine/0.1.75-linux-hip/engine-component.json"
+envsubst < "$REPRO_DIR/configs/strata_q4lite_bench.json" > "$WORKDIR/strata_q4lite_bench.json"
+ROCR_VISIBLE_DEVICES="$R9700_DEVICE" HSA_ENABLE_SDMA=0 PYTHONPATH="$STRATA_SRC/terminal" \
+  STRATA_COMPONENTS_DIR="$STRATA_COMPONENTS_DIR" \
+  python3 "$STRATA_SRC/terminal/serve/server.py" --engine strata --config "$WORKDIR/strata_q4lite_bench.json" \
+  --host 127.0.0.1 --port 18193
+```
+
+### 4.5 `strata_gsq_rco`（`GSQ-RCO IQ3_S`）
+同梱パッチ [`patches/strata_q4lite_iq2s_and_spec_logits.patch`](./patches/strata_q4lite_iq2s_and_spec_logits.patch) を適用してからビルドします（`--spec-oracle`/`--spec-follow` 経路での `--dump-logits` 書き出しを有効化。旧版の `IQ2_S` フォーマット `X(22)` 定義は上流 `7f7dda380` 以降で取り込み済み）。
+
+```bash
+git -C "$STRATA_SRC" apply "$REPRO_DIR/patches/strata_q4lite_iq2s_and_spec_logits.patch"
+cmake -S "$STRATA_SRC/engine" -B "$STRATA_SRC/build-hip" -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DSTRATA_ENABLE_HIP=ON -DSTRATA_ENABLE_CUDA=OFF -DCMAKE_HIP_ARCHITECTURES=gfx1201 \
+  -DSTRATA_GEOMETRY=q4_lite -DSTRATA_BUILD_TESTS=OFF -DCMAKE_PREFIX_PATH="$ROCM_PATH" \
+  -DCMAKE_HIP_COMPILER="$ROCM_PATH/llvm/bin/clang++"
+cmake --build "$STRATA_SRC/build-hip" --target strata -j 16
+
+# CPU 専用 3 ステップ変換
+python3 "$STRATA_SRC/terminal/tools/qwen4_split_gguf.py" \
+  --gguf "$MODEL_DIR/Qwen4-35B-A3B-GSQ-RCO-IQ3_S-00001-of-00002.gguf" \
+  --out "$MODEL_DIR/qwen4-35b-a3b-gsq-rco-trunk40.gguf"
+python3 "$STRATA_SRC/terminal/tools/iq_pack.py" \
+  --gguf "$MODEL_DIR/qwen4-35b-a3b-gsq-rco-trunk40.gguf" \
+  --out "$MODEL_DIR/pack-trunk40" --compat-bf16
+python3 "$STRATA_SRC/terminal/tools/make_profile.py" --no-base --n-layer 40 --n-expert 256 \
+  --out "$MODEL_DIR/expert-profile.bin"
+
+# 速度サーバー起動
+envsubst < "$REPRO_DIR/configs/strata_gsq_rco_bench.json" > "$WORKDIR/strata_gsq_rco_bench.json"
+ROCR_VISIBLE_DEVICES="$R9700_DEVICE" HSA_ENABLE_SDMA=0 STRATA_NO_ARENA_THP=1 \
+  PYTHONPATH="$STRATA_SRC/terminal" python3 "$STRATA_SRC/terminal/serve/server.py" \
+  --engine strata --config "$WORKDIR/strata_gsq_rco_bench.json" --host 127.0.0.1 --port 18197
+```
+
+### 4.6 `yasakani`（OpenAI HTTP + DFlash2）
+速度計測は `python3 -m yasakani serve` による OpenAI 互換 HTTP サーバー（DFlash2 有効・`rotg4` KV・`fp8_pinned` PLE・`c = 1` 専用）で統一プロトコルを実行します。Python 環境には `numpy` と `tiktoken` が必要です。
+
+```bash
+cmake -S "$YASAKANI_SRC" -B "$YASAKANI_SRC/build_hip" -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DYSKN_HIP=ON -DROCM_ROOT="$ROCM_PATH" -DYSKN_HIP_ARCHITECTURES=gfx1201 \
+  -DYSKN_WITH_QWEN4=ON -DYSKN_QWEN4_CLI=ON -DCMAKE_PREFIX_PATH="$ROCM_PATH"
+cmake --build "$YASAKANI_SRC/build_hip" --target qwen4_cli yskn_qwen4 yskn -j 16
+
+# OpenAI 互換サーバー起動（DFlash2 有効）
+ROCR_VISIBLE_DEVICES="$R9700_DEVICE" HSA_ENABLE_SDMA=0 \
+  PYTHONPATH="$YASAKANI_SRC/python" \
+  LD_LIBRARY_PATH="$YASAKANI_SRC/build_hip/bin:$ROCM_PATH/lib" \
+  YASAKANI_QWEN4_DLL="$YASAKANI_SRC/build_hip/bin/libyskn_qwen4.so" \
+  python3 -m yasakani serve \
+    --model-dir "$YASAKANI_MODEL_DIR" \
+    --dll "$YASAKANI_SRC/build_hip/bin/libyskn_qwen4.so" \
+    --dflash2 "$YASAKANI_MODEL_DIR/q4_dflash2_q8.yskn" \
+    --draft on --kv-mode rotg4 --ple-mode fp8_pinned \
+    --max-ctx 131072 --prefix-cache-mb 0 --host 127.0.0.1 --port 18194
+
+# 別端末で Option B 速度計測（c=1 専用・--model にはモデルディレクトリ名を指定）
+PYTHONPATH=. python3 -m repro.run_bench speed \
+  --engine yasakani --base-url http://127.0.0.1:18194 \
+  --model "$(basename "$YASAKANI_MODEL_DIR")" --out "$WORKDIR/yasakani_speed.json"
+```
+
+### 4.7 `hipfire`（`beta` ブランチ）
+単一 R9700 上で連続バッチングを有効化するため `HIPFIRE_SERVE_VMM_BATCH=1` が必須です。32 GiB VRAM 内に全 routed expert を常駐させるため `--continuous-batch-size 8` を指定します。
+
+```bash
+cp "$REPRO_DIR/tools/hipfire_qwen4_dump_logits.rs" \
+   "$HIPFIRE_SRC/crates/hipfire-arch-qwen4/examples/qwen4_dump_logits.rs"
+(cd "$HIPFIRE_SRC" && ROCR_VISIBLE_DEVICES="" HIP_VISIBLE_DEVICES="" cargo build --release --locked \
+  -p hipfire-cli -p hipfire-daemon -p hipfire-quantize -p hipfire-arch-qwen4 \
+  --features hipfire-arch-qwen4/lab --example qwen4_kld --example qwen4_dump_logits --bins)
+
+# 速度サーバー起動
+ROCR_VISIBLE_DEVICES="$R9700_DEVICE" HSA_ENABLE_SDMA=0 \
+  HIPFIRE_HOME="$WORKDIR/hipfire_home" \
+  HIPFIRE_DAEMON_BIN="$HIPFIRE_SRC/target/release/daemon" \
+  HIPFIRE_KV_MODE=fp8 HIPFIRE_REPLAY_BACKEND=hip HIPFIRE_SERVE_VMM_BATCH=1 \
+  "$HIPFIRE_SRC/target/release/hipfire" serve 127.0.0.1:18196 \
+  --model "$HIPFIRE_MODEL_HFQ" --kv-mode fp8 --max-seq 131072 --spec auto --continuous-batch-size 8
+```
+
+---
+
+## 5. BF16 参照 Logits 生成と KLD / KV / PLE 精度スイープ
+
+9.64 GiB の `logits.safetensors` は静的サイト上限を超えるため同梱していません。80 GiB 級 GPU 1 枚（自動 PLE CPU オフロード対応）またはマルチ GPU 環境で、同梱の [`repro/generate_bf16_ref.py`](./generate_bf16_ref.py) から決定論的に生成できます。
+
+```bash
+python3 repro/generate_bf16_ref.py \
+  --model-id Qwen/Qwen4-35B-A3B \
+  --revision 849378c8db0d4537b7c6731738147378729d8920 \
+  --cases-file repro/cases.json \
+  --out-dir "$WORKDIR/bf16_ref"
+```
+
+生成された `manifest.json` の `cases_sha256`・各ケースの `token_count`・`input_token_ids_sha256`・`next_token_top1_accuracy` は [`repro/expected_bf16_ref_meta.json`](./expected_bf16_ref_meta.json) と照合できます。
+
+各エンジンでの Logits 抽出および KV / PLE 精度スイープコマンド一覧は `PYTHONPATH=. python3 -m repro.run_bench print-cmd --section kld` で確認でき、抽出済みディレクトリに対して以下で FP64 KLD / Top-1 を集計します:
+
+- `shelf`: `--format psqual`（`SHELF_QWEN4_35B_MEGAKERNEL=1`・KV スイープ: `bf16`, `fp8`, `rotg4:k5v4`, `rotg4:k4v4`）
+- `llama.cpp`: `--format raw_f32`（KV スイープ: `f16`, `q8_0`, `q4_0`, `iq4_nl` / PLE スイープ: `bf16`, `q8_0`, `q5_1`, `iq4_nl`）
+- `radiance`: 事前に `python3 repro/tools/radiance_kld_convert.py` で `radiance-kld-1` を生成し、`radiance --config radiance_kld.yaml` 実行後に `--format radiance_kld_out --radiance-ref-json ...`（KV スイープ: `bf16`, `i8`, `i6r`, `i4r`）
+- `strata_balanced`: `--format strata_bin`（KV スイープ: `fp16`, `int8`, `k8v4`, `q4_0` / PLE スイープ: `q8_0`, `q4`）
+- `strata_gsq_rco`: `--format strata_bin`（KV スイープ: `fp16`, `int8`, `fp8`, `k8v4`, `q4_0`）
+- `yasakani`: `--format raw_f32 --dump-manifest "$OUT_DIR/yasakani_dump_manifest.json"`（KV スイープ: `bf16`, `rotg4` / PLE スイープ: `ple8`, `ple4`。精度測定時はドラフト非ロード）
+- `hipfire`: `--format raw_f32 --dump-manifest "$OUT_DIR/dump_manifest.json"`（KV スイープ: `bf16`, `fp8`, `q8`）
+
+---
+
+## 6. Section 2（6 構成スループット: R9700 1× / 2× / 4×）の再現
+
+### 6.1 公開モデル対応表（HuggingFace）
+| 環境変数 | HuggingFace リポジトリ |
+| --- | --- |
+| `$MODEL_QWEN4_35B` | `kusuriya-labs/Qwen4-35B-A3B-EXL3-INT8-4bpw` + `kusuriya-labs/Qwen4-35B-A3B-PLE-Ngram4`（同一ディレクトリへ配置） |
+| `$DRAFT_QWEN4_DF2` | 上流 `RadixArk/Qwen4-35B-A3B-Dflash2` から各自で条件確認・ローカル量子化（当サイトは重みを再配布しません） |
+| `$MODEL_QWEN38_FLASH_NEXT` | `kusuriya-labs/Qwen3.8-Flash-Next-EXL3-INT8-4bpw` + `kusuriya-labs/Qwen3.8-Flash-Next-PLE-Ngram4` |
+| `$MODEL_HY4_FLASH` / `$ENGRAM_HY4` | `kusuriya-labs/Hy4-flash-EXL3-INT8-4bpw` / `kusuriya-labs/Hy4-flash-Engram-Ngram4` |
+| `$DFLY2_HY4` | `kusuriya-labs/Hy4-flash-DFly-EXL3-INT8-4bpw` |
+
+### 6.2 `Hy4-Flash` 4× R9700 Placement JSON 生成
+`kusuriya-labs/shelf` 同梱の `tools/hy4_flash/placement.py` で生成します。
+
+```bash
+# TP4 / EP1 (owners-tp4.json)
+python3 "$SHELF_SRC/tools/hy4_flash/placement.py" \
+  --model "$MODEL_HY4_FLASH" --draft "$DFLY2_HY4" \
+  --tensor-parallel 4 --capacity 32 32 32 32 \
+  --tokens 4096 --max-concurrent-requests 16 --output owners-tp4.json
+
+# TP2 / EP2 (owners-tp2-ep2.json)
+python3 "$SHELF_SRC/tools/hy4_flash/placement.py" \
+  --model "$MODEL_HY4_FLASH" --draft "$DFLY2_HY4" \
+  --tensor-parallel 2 --capacity 32 32 \
+  --tokens 4096 --max-concurrent-requests 16 --output owners-tp2-ep2.json
+```
+
+### 6.3 `--serve-stdio` JSONL プロトコルおよび OpenAI 互換での再現
+- `shelf-compute --serve-stdio` は標準入力から 1 行 1 JSON の要求（例: `{"id": 1, "prompt_tokens": [...], "max_tokens": 512, "temperature": 0.0}`）を受け取り、ストリーミング結果を標準出力へ返します。
+- HTTP 経由で簡便に再現したい場合は、同一フラグを `shelf-server --compute ./build/shelf-compute ...` に渡して OpenAI 互換サーバーを起動し、`PYTHONPATH=. python3 -m repro.run_bench speed --engine shelf --base-url ...` で計測できます。
+
+---
+
+## 7. Section 3（KV キャッシュ階層化）および Section 4（マルチターン・エージェント負荷）
+
+- **ビルドフラグ**（`kusuriya-labs/shelf` の `docs/user/build.md` 準拠）:
+  - `-DSHELF_ENABLE_KV_TIER=ON -DSHELF_KV_TIER_DIR="$KV_TIER_DIR"`
+- **共通実行条件**:
+  - `SHELF_DISABLE_GDN_CONV_FUSE=1`（`ed01e320` における prefix capture と GDN 畳み込み融合の非互換回避のため、Cold / Cache OFF を含む全モードへ統一適用）
+  - KV 形式: `--kv-cache-dtype rotg4:k4v4:s0`
+  - L2 RAM 上限: `--kv-tier-l2-mib 2048` / L3 NVMe SSD 上限: `--kv-tier-l3-mib 8192` / キャッシュ先: `--kv-tier-dir "$WORKDIR/kv_tier_l3"`
+- **Section 3（KV 階層化）**: 共通プリフィックス `16Ki` / `128Ki` + 新規 128 トークンに対し、Cold（再計算）・L1 VRAM・L2 RAM・L3 NVMe SSD（O_DIRECT 同期 I/O）の TTFT・実効 Prefill・復元帯域・出力パリティを比較。
+- **Section 4（マルチターン・エージェント負荷）**: `12 sessions × 8 turns`、共通プリフィックス `16Ki`、各ターン入力 128 / 生成 128 トークン、同時実行 `c = 4`、L1 チェックポイント 4 枠、L2 = 2048 MiB、L3 = 8192 MiB の 4 モード（`cache_off`, `l1_only`, `l1_l2_ram`, `l1_l2_l3_ssd`）で比較。

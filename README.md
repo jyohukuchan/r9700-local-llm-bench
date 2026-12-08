@@ -4,6 +4,7 @@ AMD Radeon AI PRO R9700（32 GiB, `gfx1201`）におけるローカル LLM 推�
 
 - **公開サイト（日本語）**: https://jyohukuchan.github.io/r9700-local-llm-bench/
 - **English Version**: https://jyohukuchan.github.io/r9700-local-llm-bench-en/
+- **再現パッケージ**: [再現キット一覧 (`repro/index.html`)](./repro/index.html) / [完全再現手順書 (`repro/REPRODUCE.md`)](./repro/REPRODUCE.md)
 
 ## 掲載内容
 
