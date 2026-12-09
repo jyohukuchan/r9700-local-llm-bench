@@ -99,13 +99,13 @@ PYTHONPATH=. python3 -m repro.run_bench kld \
 
 | 系列 ID | 公開リポジトリ | コミット SHA | 公開モデル（HuggingFace） | 同梱設定 / パッチ / Logits ツール |
 | --- | --- | --- | --- | --- |
-| `shelf` | `https://github.com/kusuriya-labs/shelf` | `694d3b623471be226573d7cd2c43cf24617726f6` | `kusuriya-labs/Qwen4-35B-A3B-EXL3-INT8` (`--revision 4bpw`: `050b7b1e9d59` + `--revision ple-ngram4`: `1aa74eeb07a6`; `ple-ngram6` / `ple-ngram8` も選択可) | パッチなし / 標準 `shelf-bench quality --dump-prefill` |
-| `llama.cpp` | `https://github.com/ggml-org/llama.cpp` | `0a59041a37667478c8dd35f5b37ed264455372ef` | `unsloth/Qwen4-35B-A3B-GGUF` (`85a51187d937`) | [`tools/llama_dump_logits.cpp`](./tools/llama_dump_logits.cpp) |
+| `shelf` | `https://github.com/kusuriya-labs/shelf` | `826d9b801` | `kusuriya-labs/Qwen4-35B-A3B-EXL3-INT8` (`--revision 4bpw`: `050b7b1e9d59` + `--revision ple-ngram4`: `1aa74eeb07a6`; `ple-ngram6` / `ple-ngram8` も選択可) | パッチなし / 標準 `shelf-bench quality --dump-prefill` |
+| `llama.cpp` | `https://github.com/ggml-org/llama.cpp` | `5e01c729d` | `unsloth/Qwen4-35B-A3B-GGUF` (`85a51187d937`) | [`tools/llama_dump_logits.cpp`](./tools/llama_dump_logits.cpp) |
 | `radiance` | `https://codeberg.org/StillDeadcode/radiance` | `d6be929d0909c6ef37e20951bf8b53e0c6a8d6b4` | `davetha/Qwen4-35B-A3B-Radiance-IQ4R-V4` (`f661a8896662`) | [`configs/radiance_bench.yaml`](./configs/radiance_bench.yaml), [`configs/radiance_kld.yaml`](./configs/radiance_kld.yaml), [`tools/radiance_kld_convert.py`](./tools/radiance_kld_convert.py) |
 | `strata_balanced` | `https://github.com/Niko1221/Strata` | `3c18849d1ec6a9d737c05a691b0f339f502da6e5` | `strata-engine/Qwen4-35B-A3B-Strata` (`e41f36377985`) | [`configs/strata_q4lite_bench.json`](./configs/strata_q4lite_bench.json), [`configs/strata_q4lite_component.json`](./configs/strata_q4lite_component.json), [`tools/strata_q4lite_dump_logits.cpp`](./tools/strata_q4lite_dump_logits.cpp) |
 | `strata_gsq_rco` | `https://github.com/Niko1221/Strata` | `3c18849d1ec6a9d737c05a691b0f339f502da6e5` | `ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF` (`e16ce2d2a5dd`) + ローカル変換 3 ステップ | [`patches/strata_q4lite_iq2s_and_spec_logits.patch`](./patches/strata_q4lite_iq2s_and_spec_logits.patch), [`configs/strata_gsq_rco_bench.json`](./configs/strata_gsq_rco_bench.json) |
 | `yasakani` | `https://github.com/yasakani-dev/yasakani` | `0f75029314a60c2d8e2a2bd55ee4f4d336cea1fb` | `yasakani-dev/Qwen4-35B-A3B-YASAKANI` (`20fc66ac7e7f`) | [`tools/yasakani_dump_logits.py`](./tools/yasakani_dump_logits.py) |
-| `hipfire` | `https://github.com/warpfront/hipfire` (`beta`) | `16db981956edf2f0eb8c8af0a843c4af0cffc2c9` | `hipfire-models/qwen4-35b-a3b` (`93a9708c2e11`) または公式量子化コマンドでローカル生成 | [`tools/hipfire_qwen4_dump_logits.rs`](./tools/hipfire_qwen4_dump_logits.rs) |
+| `hipfire` | `https://github.com/warpfront/hipfire` (`beta`) | `51d80d654` | `hipfire-models/qwen4-35b-a3b` (`93a9708c2e11`) または公式量子化コマンドでローカル生成 | [`tools/hipfire_qwen4_dump_logits.rs`](./tools/hipfire_qwen4_dump_logits.rs) |
 
 ### 4.1 `shelf`
 `kusuriya-labs/Qwen4-35B-A3B-EXL3-INT8` から `--revision 4bpw`（本体 3 シャード, 18.23 GiB）と `--revision ple-ngram4`（`ngram_manifest.json` + `table_0000..0015.safetensors`, 10.10 GiB; `ple-ngram6` / `ple-ngram8` も選択可）を同一 `$MODEL_DIR` へ配置します。
