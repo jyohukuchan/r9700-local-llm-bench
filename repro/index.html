@@ -56,7 +56,7 @@ python3 repro/generate_bf16_ref.py --out-dir ./bf16_ref</pre>
           <tr>
             <td><a class="repro-file-link" href="./REPRODUCE.md">REPRODUCE.md</a></td>
             <td>全 7 系列のビルド・モデル取得・Option B 速度計測・KLD/KV/PLE 精度検証・Section 2/3/4 までの完全再現手順書。</td>
-            <td class="repro-size">26.6 KiB</td>
+            <td class="repro-size">30.3 KiB</td>
             <td class="repro-actions"><a class="repro-dl-btn" href="./REPRODUCE.md" download>ダウンロード</a></td>
           </tr>
           <tr>
@@ -122,6 +122,12 @@ python3 repro/generate_bf16_ref.py --out-dir ./bf16_ref</pre>
             <td>公式 Qwen/Qwen4-35B-A3B から BF16 参照 logits.safetensors をローカル生成するスクリプト（80 GiB 級 GPU 単体/マルチ GPU 対応）。</td>
             <td class="repro-size">25.5 KiB</td>
             <td class="repro-actions"><a class="repro-dl-btn" href="./generate_bf16_ref.py" download>ダウンロード</a></td>
+          </tr>
+          <tr>
+            <td><a class="repro-file-link" href="./measure_bf16_noise_floor.py">measure_bf16_noise_floor.py</a></td>
+            <td>モデル非依存の層別ストリーミング BF16 ノイズフロア計測スクリプト（FP32_strict 対 BF16 および BF16 full-eager 対 chunk256/SDPA・1× 32 GiB GPU で 180B/200B+ 対応）。</td>
+            <td class="repro-size">49.6 KiB</td>
+            <td class="repro-actions"><a class="repro-dl-btn" href="./measure_bf16_noise_floor.py" download>ダウンロード</a></td>
           </tr>
           <tr>
             <td><a class="repro-file-link" href="./bench_config.py">bench_config.py</a></td>

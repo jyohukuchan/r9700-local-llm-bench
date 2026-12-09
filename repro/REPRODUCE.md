@@ -36,6 +36,7 @@
   - **Long 8K（計 16,516 トークン）**: `rust_code_257` (8,256), `python_code_513` (8,260)
 - **KV 量子化精度スイープ**: 各エンジンで非圧縮ベースライン（`bf16`/`f16`/`fp16`）および各量子化 KV 形式を精度専用で比較。実効 bpw は `非圧縮ビット幅 × 形式バイト数 ÷ 同一エンジンの非圧縮バイト数`（`hipfire` のみ `bf16` 指定が FP32 保存のため基準 32 bit、他は 16 bit）。
 - **PLE / N-gram 量子化精度スイープ**: 各エンジンで KV 形式を固定し、対応する PLE 形式（例: `bf16`, `q8_0`, `q5_1`, `iq4_nl`, `q4`, `ple8`, `ple4`）のみを変更して KLD / Top-1 を比較。
+- **BF16 ノイズフロア基準帯（無量子化 BF16 固有の不可避揺らぎ）**: `Qwen4-35B-A3B`（256 エキスパート MoE）では、重みを一切量子化しない BF16 実行でも **`0.010–0.013` nats**（20,841 位置加重、8 ケース均等 Macro **`0.018–0.024` nats**）のノイズフロアが存在します。厳密定義・層別ストリーミング再現手順・実測値は **Section 5.1** を参照してください。
 
 ---
 
@@ -313,6 +314,29 @@ python3 repro/generate_bf16_ref.py \
 - `strata_gsq_rco`: `--format strata_bin`（KV スイープ: `fp16`, `int8`, `fp8`, `k8v4`, `q4_0`）
 - `yasakani`: `--format raw_f32 --dump-manifest "$OUT_DIR/yasakani_dump_manifest.json"`（KV スイープ: `bf16`, `rotg4` / PLE スイープ: `ple8`, `ple4`。精度測定時はドラフト非ロード）
 - `hipfire`: `--format raw_f32 --dump-manifest "$OUT_DIR/dump_manifest.json"`（KV スイープ: `bf16`, `fp8`, `q8`）
+
+### 5.1 BF16 ノイズフロア計測（モデル非依存・層別ストリーミング法）
+
+量子化モデルの KLD 値を正しく解釈するため、モデル系統・推論エンジンに依存しない **2 指標（Dual-Anchor）BF16 ノイズフロア** を定義しています。同梱の [`repro/measure_bf16_noise_floor.py`](./measure_bf16_noise_floor.py) により、単一 32 GiB GPU 上で再現可能です。
+
+- **① BF16 精度フロア（`kld_floor_bf16_vs_fp32`）**: `KL(FP32_strict || BF16_full_eager)`（`allow_tf32=False`, `float32_matmul_precision="highest"`）。BF16 重み・演算そのものが厳密 FP32 に対して持つ本質的丸め誤差を表します（短文 `L <= 256` でも 0 に潰れずチャンク長非依存）。
+- **② BF16 実装／演算順序フロア（`kld_floor_bf16_impl`）**: `KL(BF16_full_eager || BF16_chunk256)`（チャンク prefill 順序差）および `KL(BF16_full_eager || BF16_full_sdpa)`（Attention カーネル実装差、さらに ROCm/PyTorch 世代差）。重み無量子化・同一 BF16 型のまま実装・実行順序を変えただけで避けられない揺らぎを表します。
+- **層別ストリーミング設計（180B/200B+ スケール対応）**: `embed_tokens` と評価コーパス参照行のみ事前集約したコンパクト PLE / N-gram テーブル（40.96 GiB → 39.5 MiB）を読み込んだ後、デコーダ層 `l = 0 .. L-1` を 1 層ずつ BF16 でロードして全 BF16 バリアントを実行し、同一層を厳密 FP32 へキャストして `FP32_strict` を実行・解放します。ピーク VRAM は `< 12 GiB` に収まるため、1× 32 GiB GPU だけで 35B から 180B/200B+ 級モデルまで同一定義・同一コードで適用できます。
+
+```bash
+ROCR_VISIBLE_DEVICES="$R9700_DEVICE" HSA_ENABLE_SDMA=0   python3 repro/measure_bf16_noise_floor.py     --model-dir "$QWEN4_BF16_DIR"     --ref-dir "$WORKDIR/bf16_ref"     --vocab-file "$WORKDIR/vocab-v1.json"     --output "$WORKDIR/bf16_noise_floor.json"
+```
+
+#### `Qwen/Qwen4-35B-A3B`（rev `849378c`）実測リファレンス（8 ケース・20,841 位置、有効語彙 `248,077`、FP64、`T = 1.0`）
+
+| 指標 / 比較ペア | 加重平均 KLD (nats) | 8 ケース Macro KLD | Top-1 一致率 | 補足（40 層 MoE top-8 ルータ反転等） |
+| --- | ---: | ---: | ---: | --- |
+| **① `FP32_strict` vs `BF16_full_eager`** | **0.01253** | 0.02333 | 97.10% | 40 層平均ルータ反転 **49.9%**（L0 `33.6%`・最大 `70.5%` @ L34） |
+| `FP32_strict` vs `BF16_existing_ref` | **0.01306** | 0.02415 | 97.12% | 保存済み公式 BF16 参照対比 |
+| **② `BF16_full_eager` vs `BF16_chunk256`** | **0.01061** | 0.01861 | 97.48% | 40 層平均ルータ反転 **42.0%**（`L <= 256` は厳密 `0.000000` / `100.00%`） |
+| **② `BF16_full_eager` vs `BF16_full_sdpa`** | **0.00963** | 0.01794 | 97.48% | 40 層平均ルータ反転 **39.3%**（L0–L2 は `0.00%`、L3 QSA 以降で増幅） |
+| `BF16_existing_ref` vs `BF16_full_eager` | **0.01086** | 0.02043 | 97.40% | ROCm / PyTorch バージョン差のみによる BF16 揺らぎ |
+| **BF16 ノイズフロア帯（総括）** | **0.010–0.013** | **0.018–0.024** | **97.1–97.5%** | 健全性検証: FP32 ロジットの BF16 丸め単体は `0.000097`（`99.46%`） |
 
 ---
 

@@ -56,6 +56,28 @@
       <p>YASAKANI v0.6.7 の速度・VRAM 測定には、yasakani-dev/Qwen4-35B-A3B-YASAKANI の Max-Quality 32 GB v2 と PLE8 に、同リポジトリで再配布されている DFlash2 の Q8 版（q4_dflash2_q8.yskn）を組み合わせました。KV・PLE の精度測定ではドラフトを読み込んでいません。 <a href="https://huggingface.co/yasakani-dev/Qwen4-35B-A3B-YASAKANI">YASAKANI の配布元</a> · <a href="https://github.com/yasakani-dev/yasakani/blob/90707b7f2/src/qwen4/q4_dflash2.hpp">原モデルを示す実装</a></p>
     </aside>
 
+    <aside class="measurement-notes methodology-notes" id="bf16-noise-floor-methodology" aria-labelledby="noise-floor-methodology-heading">
+      <div class="methodology-head">
+        <h2 id="noise-floor-methodology-heading">計測方法: BF16 ノイズフロア（モデル非依存・層別ストリーミング法）</h2>
+        <span class="meta-pill noise-floor-pill tabular">Qwen4-35B-A3B 基準帯: 0.010–0.013 nats</span>
+      </div>
+      <p>全語彙 FP64 KLD（<code>KL(P_ref || Q_cand)</code>, <code>T=1.0</code>, 8 ケース・20,841 位置, 有効語彙 248,077）を正しく解釈するため、重み無量子化の純粋 BF16 実行自体が持つ不可避な揺らぎを 2 つの補完指標で計測しています。256 エキスパート MoE の狭マージン選択により、<strong>① 厳密 FP32 対 BF16 精度フロア</strong>は <strong>0.0125 nats</strong>（<code>0.01253</code> / 保存参照比 <code>0.01306</code> / 8 ケース Macro <code>0.0233–0.0242</code> / Top-1 <code>97.10%</code> / 40 層平均 MoE top-8 ルータ反転 <strong>49.9%</strong>）、<strong>② BF16 実装・演算順序フロア</strong>は <code>chunk256</code> <strong>0.0106</strong>・<code>SDPA</code> <strong>0.0096</strong>・ROCm/PyTorch 世代差 <strong>0.0109</strong>（Macro <code>0.0179–0.0204</code> / Top-1 <code>97.48%</code>）となり、無量子化 BF16 の時点で <strong>0.010–0.013 nats</strong> の基準帯が存在します。</p>
+      <details class="methodology-details">
+        <summary class="methodology-details-summary">
+          <span class="table-details-caret" aria-hidden="true">▸</span>
+          <span>層別ストリーミング計測プロトコルと健全性検証の詳細（180B/200B+ モデル対応）</span>
+        </summary>
+        <div class="methodology-details-body">
+          <ul class="methodology-list">
+            <li><strong>① 厳密 FP32 対 BF16 精度フロア（<code>kld_floor_bf16_vs_fp32</code>）</strong>: <code>allow_tf32=False</code>・<code>float32_matmul_precision="highest"</code> で算出した厳密 FP32 とネイティブ BF16（full-seq eager）の KLD。短文 <code>L &lt;= 256</code> でも 0 に潰れず、エンジン・チャンク長に非依存な本質的丸め誤差フロアを与えます。</li>
+            <li><strong>② BF16 実装／演算順序フロア（<code>kld_floor_bf16_impl</code>）</strong>: 同一 BF16 重みのまま prefill チャンク分割（<code>chunk256</code>: <code>0.01061</code>, ルータ反転 <code>42.0%</code>）や Attention カーネル（<code>SDPA</code>: <code>0.00963</code>, ルータ反転 <code>39.3%</code>）のみを変えた KLD。微小な 1 ULP 丸め差が 256E/top-8 ルータ（L0 <code>33.6%</code> → L34 最大 <code>70.5%</code>）で増幅されます。</li>
+            <li><strong>モデル非依存・層別ストリーミング方式</strong>: <code>embed_tokens</code> と評価コーパス参照行のみ事前集約したコンパクト PLE/N-gram テーブルを読み込んだ後、デコーダ層を 1 層ずつ 1× 32 GiB GPU へロードし、BF16 全バリアント実行 → 同一層を厳密 FP32 へキャストして実行 → 即時解放します。ピーク VRAM は <code>&lt; 12 GiB</code> に収まるため、35B から 180B/200B+ 級モデルまで同一コードで再現可能です。</li>
+            <li><strong>健全性検証と再現ツール</strong>: <code>L &lt;= chunk_size</code> の短文ケースは厳密 <code>0.000000</code>（Top-1 <code>100.00%</code>）、FP32 ロジットの BF16 丸め単体は <code>0.000097</code>（<code>99.46%</code>）と無視可能です。再現スクリプト: <a href="./repro/measure_bf16_noise_floor.py">repro/measure_bf16_noise_floor.py</a> · <a href="./repro/REPRODUCE.md">再現手順書 (REPRODUCE.md)</a></li>
+          </ul>
+        </div>
+      </details>
+    </aside>
+
     <nav class="section-nav" id="section-nav" aria-label="セクション移動">
       <a class="section-nav-link" href="#engine-compare-section" data-nav-target="engine-compare-section">
         <span class="nav-num">1</span>
