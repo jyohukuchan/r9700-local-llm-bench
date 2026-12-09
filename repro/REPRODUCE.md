@@ -99,7 +99,7 @@ PYTHONPATH=. python3 -m repro.run_bench kld \
 
 | 系列 ID | 公開リポジトリ | コミット SHA | 公開モデル（HuggingFace） | 同梱設定 / パッチ / Logits ツール |
 | --- | --- | --- | --- | --- |
-| `shelf` | `https://github.com/kusuriya-labs/shelf` | `694d3b623471be226573d7cd2c43cf24617726f6` | `kusuriya-labs/Qwen4-35B-A3B-EXL3-INT8-4bpw` (`20f3151cdeae`) + `kusuriya-labs/Qwen4-35B-A3B-PLE-Ngram4` (`d56104d421c1`) | パッチなし / 標準 `shelf-bench quality --dump-prefill` |
+| `shelf` | `https://github.com/kusuriya-labs/shelf` | `694d3b623471be226573d7cd2c43cf24617726f6` | `kusuriya-labs/Qwen4-35B-A3B-EXL3-INT8` (`--revision 4bpw`: `050b7b1e9d59` + `--revision ple-ngram4`: `1aa74eeb07a6`; `ple-ngram6` / `ple-ngram8` も選択可) | パッチなし / 標準 `shelf-bench quality --dump-prefill` |
 | `llama.cpp` | `https://github.com/ggml-org/llama.cpp` | `0a59041a37667478c8dd35f5b37ed264455372ef` | `unsloth/Qwen4-35B-A3B-GGUF` (`85a51187d937`) | [`tools/llama_dump_logits.cpp`](./tools/llama_dump_logits.cpp) |
 | `radiance` | `https://codeberg.org/StillDeadcode/radiance` | `d6be929d0909c6ef37e20951bf8b53e0c6a8d6b4` | `davetha/Qwen4-35B-A3B-Radiance-IQ4R-V4` (`f661a8896662`) | [`configs/radiance_bench.yaml`](./configs/radiance_bench.yaml), [`configs/radiance_kld.yaml`](./configs/radiance_kld.yaml), [`tools/radiance_kld_convert.py`](./tools/radiance_kld_convert.py) |
 | `strata_balanced` | `https://github.com/Niko1221/Strata` | `3c18849d1ec6a9d737c05a691b0f339f502da6e5` | `strata-engine/Qwen4-35B-A3B-Strata` (`e41f36377985`) | [`configs/strata_q4lite_bench.json`](./configs/strata_q4lite_bench.json), [`configs/strata_q4lite_component.json`](./configs/strata_q4lite_component.json), [`tools/strata_q4lite_dump_logits.cpp`](./tools/strata_q4lite_dump_logits.cpp) |
@@ -108,7 +108,7 @@ PYTHONPATH=. python3 -m repro.run_bench kld \
 | `hipfire` | `https://github.com/warpfront/hipfire` (`beta`) | `16db981956edf2f0eb8c8af0a843c4af0cffc2c9` | `hipfire-models/qwen4-35b-a3b` (`93a9708c2e11`) または公式量子化コマンドでローカル生成 | [`tools/hipfire_qwen4_dump_logits.rs`](./tools/hipfire_qwen4_dump_logits.rs) |
 
 ### 4.1 `shelf`
-本体 3 シャード（18.23 GiB）と PLE-Ngram4（`ngram_manifest.json` + `table_0000..0015.safetensors`, 10.10 GiB）を同一 `$MODEL_DIR` へ配置します。
+`kusuriya-labs/Qwen4-35B-A3B-EXL3-INT8` から `--revision 4bpw`（本体 3 シャード, 18.23 GiB）と `--revision ple-ngram4`（`ngram_manifest.json` + `table_0000..0015.safetensors`, 10.10 GiB; `ple-ngram6` / `ple-ngram8` も選択可）を同一 `$MODEL_DIR` へ配置します。
 
 ```bash
 # ビルド
@@ -345,11 +345,11 @@ ROCR_VISIBLE_DEVICES="$R9700_DEVICE" HSA_ENABLE_SDMA=0   python3 repro/measure_b
 ### 6.1 公開モデル対応表（HuggingFace）
 | 環境変数 | HuggingFace リポジトリ |
 | --- | --- |
-| `$MODEL_QWEN4_35B` | `kusuriya-labs/Qwen4-35B-A3B-EXL3-INT8-4bpw` + `kusuriya-labs/Qwen4-35B-A3B-PLE-Ngram4`（同一ディレクトリへ配置） |
+| `$MODEL_QWEN4_35B` | `kusuriya-labs/Qwen4-35B-A3B-EXL3-INT8` (`--revision 4bpw` + `--revision ple-ngram4`、同一ディレクトリへ配置; `ple-ngram6` / `ple-ngram8` も選択可) |
 | `$DRAFT_QWEN4_DF2` | 上流 `RadixArk/Qwen4-35B-A3B-Dflash2` から各自で条件確認・ローカル量子化（当サイトは重みを再配布しません） |
-| `$MODEL_QWEN38_FLASH_NEXT` | `kusuriya-labs/Qwen3.8-Flash-Next-EXL3-INT8-4bpw` + `kusuriya-labs/Qwen3.8-Flash-Next-PLE-Ngram4` |
-| `$MODEL_HY4_FLASH` / `$ENGRAM_HY4` | `kusuriya-labs/Hy4-flash-EXL3-INT8-4bpw` / `kusuriya-labs/Hy4-flash-Engram-Ngram4` |
-| `$DFLY2_HY4` | `kusuriya-labs/Hy4-flash-DFly-EXL3-INT8-4bpw` |
+| `$MODEL_QWEN38_FLASH_NEXT` | `kusuriya-labs/Qwen3.8-Flash-Next-EXL3-INT8` (`--revision 4bpw` + `--revision ple-ngram4`) |
+| `$MODEL_HY4_FLASH` / `$ENGRAM_HY4` | `kusuriya-labs/Hy4-flash-EXL3-INT8` (`--revision 4bpw` / `--revision engram-ngram4`、別 `--engram-dir`) |
+| `$DFLY2_HY4` | `kusuriya-labs/Hy4-flash-EXL3-INT8` (`--revision dfly-4bpw`、別 `--dfly-dir`) |
 
 ### 6.2 `Hy4-Flash` 4× R9700 Placement JSON 生成
 `kusuriya-labs/shelf` 同梱の `tools/hy4_flash/placement.py` で生成します。
