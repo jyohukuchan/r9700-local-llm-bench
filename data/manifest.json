@@ -1,7 +1,7 @@
 {
   "data_mode": "measured",
-  "default_snapshot_id": "2026-12-10_826d9b80",
-  "notice": "公開対象の測定構成を掲載しています（2× / 4× R9700 大型モデル5構成は 2026-12-09 shelf 1f99e15f 実測値を継承 [pp512→tg256・<10 tok/s/user 打切基準適用・Hy4 Engram 100%常駐]、1× R9700 他エンジン比較7系列は 2026-12-10 に Option B 統一条件 pp2048→tg1024 [think≤512 + code≥512・<10 tok/s/user 打切] にて shelf 826d9b80 および各エンジン最新ビルドで再実測、6構成 1× R9700・KV階層化・マルチターンは shelf ed01e320 4.01 bpw 実測）。",
+  "default_snapshot_id": "2026-12-11_423ae990",
+  "notice": "公開対象の測定構成を掲載しています（2026-12-11 更新 · shelf 423ae990 · Option B 統一条件 pp2048→tg1024 [think≤512 + code≥512・長文非 thinking tg128・<10 tok/s/user 打切基準適用]）。",
   "project": "shelf",
   "schema_version": "1.1",
   "title": "R9700 Local LLM Benchmark",
@@ -20,34 +20,44 @@
   ],
   "snapshots": [
     {
+      "commit": "423ae990",
+      "date": "2026-12-11",
+      "file": "data/snapshots/2026-12-11_423ae990.json",
+      "id": "2026-12-11_423ae990",
+      "label": "Latest (2026-12-11)",
+      "note": "1× R9700・7 系列の日次実測。その他の構成は直近の実測値を継承。",
+      "role": "latest",
+      "short_label": "Latest"
+    },
+    {
       "commit": "826d9b80",
       "date": "2026-12-10",
       "file": "data/snapshots/2026-12-10_826d9b80.json",
       "id": "2026-12-10_826d9b80",
-      "label": "Latest (2026-12-10)",
+      "label": "1日前 (2026-12-10)",
       "note": "2026-12-10 の測定結果（1× R9700 他エンジン比較7系列を shelf 826d9b80 および各エンジン最新ビルドで再実測 [Option B pp2048→tg1024・think≤512 + code≥512・<10 tps/user 打切]／2× / 4× R9700 大型モデル5構成は 2026-12-09 1f99e15f 引き継ぎ／6構成 1× R9700・KV/マルチターンは ed01e320 引き継ぎ）",
-      "role": "latest",
-      "short_label": "Latest"
+      "role": "history",
+      "short_label": "1日前"
     },
     {
       "commit": "694d3b62",
       "date": "2026-12-09",
       "file": "data/snapshots/2026-12-09_694d3b62.json",
       "id": "2026-12-09_694d3b62",
-      "label": "1日前 (2026-12-09)",
+      "label": "2日前 (2026-12-09)",
       "note": "2026-12-09 の測定結果（2× / 4× R9700 大型モデル5構成を shelf 1f99e15f で再実測 [pp512→tg256・<10 tok/s/user 打切基準適用・Hy4 Engram 100%常駐]／1× R9700 他エンジン比較7系列を shelf 694d3b62 および各エンジン最新ビルドで再実測 [Option B pp2048→tg1024・think≤512 + code≥512・<10 tps/user 打切]／6構成 1× R9700・KV/マルチターンは ed01e320 引き継ぎ）",
       "role": "history",
-      "short_label": "1日前"
+      "short_label": "2日前"
     },
     {
-      "commit": "65c57dfd",
-      "date": "2026-12-08",
-      "file": "data/snapshots/2026-12-08_65c57dfd.json",
-      "id": "2026-12-08_65c57dfd",
-      "label": "2日前 (2026-12-08)",
-      "note": "2026-12-08 の測定結果（4× R9700 Hy4-Flash 2構成を shelf 65c57dfd で再実測 [pp512→tg256・Engram 100%常駐・<10 tps/user 打切基準適用]／1× R9700 他エンジン比較7系列 Option B pp2048→tg1024 は shelf 158af78e 引き継ぎ／6構成 1× R9700・KV/マルチターンは ed01e320 引き継ぎ／2× R9700・4× R9700 Qwen3.8-Flash-Next は 2026-12-07 996383a0 引き継ぎ）",
+      "commit": "996383a0",
+      "date": "2026-12-07",
+      "file": "data/snapshots/2026-12-07_996383a0.json",
+      "id": "2026-12-07_996383a0",
+      "label": "4日前 (2026-12-07)",
+      "note": "2026-12-07 の測定結果（shelf 996383a0 · pp512→tg256）",
       "role": "history",
-      "short_label": "2日前"
+      "short_label": "4日前"
     }
   ]
 }
