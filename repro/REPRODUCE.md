@@ -99,13 +99,13 @@ PYTHONPATH=. python3 -m repro.run_bench kld \
 
 | 系列 ID | 公開リポジトリ | コミット SHA | 公開モデル（HuggingFace） | 同梱設定 / パッチ / Logits ツール |
 | --- | --- | --- | --- | --- |
-| `shelf` | `https://github.com/kusuriya-labs/shelf` | `423ae990c185b24723886cfa5d4b1d94785127b9` | `kusuriya-labs/Qwen4-35B-A3B-EXL3-INT8` (`--revision 4bpw`: `050b7b1e9d59` + `--revision ple-ngram4`: `1aa74eeb07a6`; `ple-ngram6` / `ple-ngram8` も選択可) | パッチなし / 標準 `shelf-bench quality --dump-prefill` |
-| `llama.cpp` | `https://github.com/ggml-org/llama.cpp` | `03ab4fa02a8cedfb6f2ff5b26245df9319179502` | `unsloth/Qwen4-35B-A3B-GGUF` (`85a51187d937`) | [`tools/llama_dump_logits.cpp`](./tools/llama_dump_logits.cpp) |
+| `shelf` | `https://github.com/kusuriya-labs/shelf` | `71c3d088b` | `kusuriya-labs/Qwen4-35B-A3B-EXL3-INT8` (`--revision 4bpw`: `050b7b1e9d59` + `--revision ple-ngram4`: `1aa74eeb07a6`; `ple-ngram6` / `ple-ngram8` も選択可) | パッチなし / 標準 `shelf-bench quality --dump-prefill` |
+| `llama.cpp` | `https://github.com/ggml-org/llama.cpp` | `cc063c92c` | `unsloth/Qwen4-35B-A3B-GGUF` (`85a51187d937`) | [`tools/llama_dump_logits.cpp`](./tools/llama_dump_logits.cpp) |
 | `radiance` | `https://codeberg.org/StillDeadcode/radiance` | `acd90986892f8c6da16342989a24fc4850191d2a` | `davetha/Qwen4-35B-A3B-Radiance-IQ4R-V4` (`f661a8896662`) | [`configs/radiance_bench.yaml`](./configs/radiance_bench.yaml), [`configs/radiance_kld.yaml`](./configs/radiance_kld.yaml), [`tools/radiance_kld_convert.py`](./tools/radiance_kld_convert.py) |
 | `strata_balanced` | `https://github.com/Niko1221/Strata` | `7db50583baa0cb355bcb156cd51651260c771546` | `strata-engine/Qwen4-35B-A3B-Strata` (`e41f36377985`) | [`configs/strata_q4lite_bench.json`](./configs/strata_q4lite_bench.json), [`configs/strata_q4lite_component.json`](./configs/strata_q4lite_component.json), [`tools/strata_q4lite_dump_logits.cpp`](./tools/strata_q4lite_dump_logits.cpp) |
 | `strata_gsq_rco` | `https://github.com/Niko1221/Strata` | `7db50583baa0cb355bcb156cd51651260c771546` | `ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF` (`e16ce2d2a5dd`) + ローカル変換 3 ステップ | [`patches/strata_q4lite_iq2s_and_spec_logits.patch`](./patches/strata_q4lite_iq2s_and_spec_logits.patch), [`configs/strata_gsq_rco_bench.json`](./configs/strata_gsq_rco_bench.json) |
 | `yasakani` | `https://github.com/yasakani-dev/yasakani` | `0f75029314a60c2d8e2a2bd55ee4f4d336cea1fb` | `yasakani-dev/Qwen4-35B-A3B-YASAKANI` (`20fc66ac7e7f`) | [`tools/yasakani_dump_logits.py`](./tools/yasakani_dump_logits.py) |
-| `hipfire` | `https://github.com/warpfront/hipfire` (`beta`) | `3b5f26fd9efe18e0bfb6b3859ac6383f61b8c489` | `hipfire-models/qwen4-35b-a3b` (`93a9708c2e11`) または公式量子化コマンドでローカル生成 | [`tools/hipfire_qwen4_dump_logits.rs`](./tools/hipfire_qwen4_dump_logits.rs) |
+| `hipfire` | `https://github.com/warpfront/hipfire` (`beta`) | `8dcc09611` | `hipfire-models/qwen4-35b-a3b` (`93a9708c2e11`) または公式量子化コマンドでローカル生成 | [`tools/hipfire_qwen4_dump_logits.rs`](./tools/hipfire_qwen4_dump_logits.rs) |
 
 ### 4.1 `shelf`
 `kusuriya-labs/Qwen4-35B-A3B-EXL3-INT8` から `--revision 4bpw`（本体 3 シャード, 18.23 GiB）と `--revision ple-ngram4`（`ngram_manifest.json` + `table_0000..0015.safetensors`, 10.10 GiB; `ple-ngram6` / `ple-ngram8` も選択可）を同一 `$MODEL_DIR` へ配置します。
@@ -377,10 +377,38 @@ python3 "$SHELF_SRC/tools/hy4_flash/placement.py" \
 ## 7. Section 3（KV キャッシュ階層化）および Section 4（マルチターン・エージェント負荷）
 
 - **ビルドフラグ**（`kusuriya-labs/shelf` の `docs/user/build.md` 準拠）:
-  - `-DSHELF_ENABLE_KV_TIER=ON -DSHELF_KV_TIER_DIR="$KV_TIER_DIR"`
+  - `-DSHELF_ENABLE_KV_TIER=ON -DSHELF_KV_TIER_DIR="$KV_TIER_DIR" -DSHELF_BUILD_BENCHMARKS=ON`
 - **共通実行条件**:
-  - `SHELF_DISABLE_GDN_CONV_FUSE=1`（`ed01e320` における prefix capture と GDN 畳み込み融合の非互換回避のため、Cold / Cache OFF を含む全モードへ統一適用）
+  - 実行バイナリ: `shelf-bench kv-tier` / `shelf-bench multi-turn`
   - KV 形式: `--kv-cache-dtype rotg4:k4v4:s0`
-  - L2 RAM 上限: `--kv-tier-l2-mib 2048` / L3 NVMe SSD 上限: `--kv-tier-l3-mib 8192` / キャッシュ先: `--kv-tier-dir "$WORKDIR/kv_tier_l3"`
-- **Section 3（KV 階層化）**: 共通プリフィックス `16Ki` / `128Ki` + 新規 128 トークンに対し、Cold（再計算）・L1 VRAM・L2 RAM・L3 NVMe SSD（O_DIRECT 同期 I/O）の TTFT・実効 Prefill・復元帯域・出力パリティを比較。
-- **Section 4（マルチターン・エージェント負荷）**: `12 sessions × 8 turns`、共通プリフィックス `16Ki`、各ターン入力 128 / 生成 128 トークン、同時実行 `c = 4`、L1 チェックポイント 4 枠、L2 = 2048 MiB、L3 = 8192 MiB の 4 モード（`cache_off`, `l1_only`, `l1_l2_ram`, `l1_l2_l3_ssd`）で比較。
+  - L3 I/O バックエンド: ベアメタル環境ではネイティブ `io_uring` 非同期ダイレクト I/O（`io_uring` 非対応環境では `O_DIRECT` 同期 I/O へ自動フォールバック）
+  - 階層上限: `--l1-checkpoints 4` / `--l2-mib 2048`（Host RAM） / `--l3-mib 8192`（高速 NVMe SSD、キャッシュ先 `--l3-dir "$WORKDIR/kv_tier_l3"`）
+同期 I/O を使う環境では、リングを作成せずに同期読み書きを実行できる `kv-tier` ライブラリが必要です。
+
+- **Section 3（KV 階層化: `shelf-bench kv-tier`）**: 共通プリフィックス `16Ki` / `128Ki` + 新規 128 トークンに対し、Cold（再計算）・L1 VRAM・L2 RAM・L3 NVMe SSD の TTFT・実効 Prefill・復元帯域・出力パリティを比較。
+- **Section 4（マルチターン・エージェント負荷: `shelf-bench multi-turn`）**: `12 sessions × 8 turns`、セッションごとの初期プリフィックス `16Ki`、各ターン入力 128 / 生成 128 トークン、同時実行 `c = 4`、`--prefix-cache-policy geometric`、L1 チェックポイント 4 枠、L2 = 2048 MiB、L3 = 8192 MiB の 4 モード（`cache_off`, `l1_only`, `l1_l2_ram`, `l1_l2_l3_ssd`）で比較。
+
+```bash
+# Section 3: KV キャッシュ階層化
+ROCR_VISIBLE_DEVICES="$R9700_DEVICE" HSA_ENABLE_SDMA=0 \
+  "$SHELF_BUILD/shelf-bench" kv-tier \
+  --model-dir "$MODEL_QWEN4_35B" \
+  --prompt-corpus "$PROMPT_CORPUS" --suffix-corpus "$SUFFIX_CORPUS" \
+  --out "$WORKDIR/kv_tier.json" \
+  --contexts 16384,131072 --suffix-tokens 128 --max-new 16 \
+  --kv-cache-dtype rotg4:k4v4:s0 \
+  --l1-checkpoints 4 --l2-mib 2048 --l3-mib 8192 \
+  --l3-dir "$WORKDIR/kv_tier_l3" --device 0
+
+# Section 4: マルチターン・エージェント負荷
+ROCR_VISIBLE_DEVICES="$R9700_DEVICE" HSA_ENABLE_SDMA=0 \
+  "$SHELF_BUILD/shelf-bench" multi-turn \
+  --model-dir "$MODEL_QWEN4_35B" \
+  --prompt-corpus "$PROMPT_CORPUS" --suffix-corpus "$SUFFIX_CORPUS" \
+  --out "$WORKDIR/multi_turn.json" \
+  --mode all --sessions 12 --turns 8 \
+  --prefix-tokens 16384 --turn-prompt-tokens 128 --turn-gen-tokens 128 \
+  --max-conc 4 --l1-checkpoints 4 --l2-mib 2048 --l3-mib 8192 \
+  --kv-cache-dtype rotg4:k4v4:s0 --prefix-cache-policy geometric \
+  --l3-dir "$WORKDIR/kv_tier_l3" --device 0
+```
