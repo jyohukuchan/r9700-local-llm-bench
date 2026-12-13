@@ -10,21 +10,22 @@
 ## 1. 評価プロトコル概要
 
 ### 1.1 速度ベンチマーク（Option B 統一コーディング負荷）
-すべての比較エンジン（全 7 系列・6 エンジン）に対し、OpenAI 互換 `/v1/chat/completions` ストリーミング API 経由で共通クライアント（[`repro/speed_bench.py`](./speed_bench.py)）から同一プロトコルを実行します。
+すべての比較エンジン（全 9 系列・8 エンジン）に対し、OpenAI 互換 `/v1/chat/completions` ストリーミング API 経由で共通クライアント（[`repro/speed_bench.py`](./speed_bench.py)）から同一プロトコルを実行します。
 
 - **同時実行スイープ（`concurrency_sweep`）**: `c = 1, 2, 4, 8, 16`
   - **入出力長**: `pp2048 -> tg1024`（入力約 2,048 トークン、最大出力 1,024 トークン、`temperature = 0.0`）
-  - **Option B 思考予算制御**: `reasoning_effort = "high"` を全エンジン統一で送信し、各エンジンのネイティブ思考上限パラメータにより **`think <= 512` + 実コード `>= 512`** を保証します:
-    - `shelf`: `reserve_answer_tokens: true`（`max_tokens=1024` で思考上限 512）
+  - **Option B の思考上限**　RAD 以外では `reasoning_effort = "high"` を指定し、1,024 トークンのうち最大 512 トークンを思考に割り当てます。
+    - `shelf`　`reasoning_budget_tokens: 512`、`reasoning_close_mode: "hard"`、`answer_reserve_tokens: 512`、`presence_penalty: 0.0`
     - `llama.cpp` / `radiance` / `strata_balanced` / `strata_gsq_rco`: `reasoning_budget_tokens: 512`
     - `hipfire`: `max_think_tokens: 512`
-    - `yasakani`: `thinking_budget: 512`（`ignore_eos` は思考予算を無効化するため必ず `false`）
+    - `yasakani` / `tensorfold`: `thinking_budget: 512`（`yasakani` は `ignore_eos` が思考予算を無効化するため必ず `false`、`tensorfold` は `presence_penalty` 非ゼロ禁止）
+    - RAD v0.77.2 は `thinking_budget` に未対応のため、同時実行と非投機（AR）の計測では RAD のみ `enable_thinking=False` を指定しました。他の系列は思考に最大 512 トークンを割り当てています。生成内容が異なるため、速度を比較する際はこの違いにご注意ください。長文計測では全系列で思考を無効にしています。 `chat_template_kwargs={"enable_thinking": false}`
   - **プロンプト多様性**: 16 種類の実装＋単体テスト課題（Python / C++20 / Rust / TypeScript）をリクエスト単位でローテーションし、固有の `request_id` を埋め込んでプリフィックスキャッシュの影響を排除します。
   - **コード出力検証ゲート**: ストリーミングチャンクを `reasoning_content`（またはインライン `<think>...</think>`）と `content` に分離集計し、本文に実コード構文が含まれることを自動検証します。
   - **反復回数**: `c = 1, 2` は各 2 回、`c = 4, 8, 16` は各 1 回の中央値。
   - **共通早期打ち切り規則（`< 10.0 tok/s/user`）**: 同時実行数 `c` を昇順に計測し、`user_decode_tps < 10.0` を下回った時点で上位の同時実行数（例: `c = 8, 16`）をスキップ（`skipped_low_user_tps: true`）します（[`repro/cutoff.py`](./cutoff.py)）。
   - **`shelf` 単一サーバー統合起動**: 実サービング条件への一致と計測安定性のため、`c = 1..16` および長文 `ctx_sweep` を単一サーバー起動（`--max-concurrent-requests 16 --prefill-chunk 2048 --max-num-batched-tokens 2048 --kv-cache-dtype rotg4:k4v4 --mtp --mtp-drafts 2`）で一括計測します。
-  - **投機有り `c=1` 上位 3 エンジンの非投機 (AR) 追加計測**: 全 7 エンジンの投機有効計測完了後、投機有り `c=1` デコード速度の上位 3 エンジンを自動選定し、同一条件（`pp2048 -> tg1024`）で投機を無効化した AR ベースラインを追加計測して別グラフに表示します。
+  - **投機有り `c=1` 上位 3 エンジンの非投機 (AR) 追加計測**: 全 9 系列の投機有効計測完了後、投機有り `c=1` デコード速度の上位 3 エンジンを自動選定し、同一条件（`pp2048 -> tg1024`）で投機を無効化した AR ベースラインを追加計測して別グラフに表示します。
 - **長文コンテキストスイープ（`ctx_sweep`）**: `2Ki (2048)` / `16Ki (16384)` / `128Ki (131072)`、`c = 1`
   - **出力長・思考設定**: `tg = 128`、`chat_template_kwargs: {"enable_thinking": false}`（`reasoning_effort` 非付与）で純粋なプリフィル・長文デコードスケーリングを計測します。
   - **反復回数**: `2Ki`・`16Ki` 各 2 回、`128Ki` 1 回。
@@ -94,7 +95,7 @@ PYTHONPATH=. python3 -m repro.run_bench kld \
 
 ---
 
-## 4. 全 7 系列（6 エンジン）のリポジトリ・ビルド・モデル・起動手順
+## 4. 全 9 系列（8 エンジン）のリポジトリ・ビルド・モデル・起動手順
 
 詳細な機械可読マニフェストは [`repro/engine_specs.json`](./engine_specs.json) を参照してください。
 
@@ -107,6 +108,8 @@ PYTHONPATH=. python3 -m repro.run_bench kld \
 | `strata_gsq_rco` | `https://github.com/Niko1221/Strata` | `7db50583baa0cb355bcb156cd51651260c771546` | `ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF` (`e16ce2d2a5dd`) + ローカル変換 3 ステップ | [`patches/strata_q4lite_iq2s_and_spec_logits.patch`](./patches/strata_q4lite_iq2s_and_spec_logits.patch), [`configs/strata_gsq_rco_bench.json`](./configs/strata_gsq_rco_bench.json) |
 | `yasakani` | `https://github.com/yasakani-dev/yasakani` | `0f75029314a60c2d8e2a2bd55ee4f4d336cea1fb` | `yasakani-dev/Qwen4-35B-A3B-YASAKANI` (`20fc66ac7e7f`) | [`tools/yasakani_dump_logits.py`](./tools/yasakani_dump_logits.py) |
 | `hipfire` | `https://github.com/warpfront/hipfire` (`beta`) | `8dcc09611` | `hipfire-models/qwen4-35b-a3b` (`93a9708c2e11`) または公式量子化コマンドでローカル生成 | [`tools/hipfire_qwen4_dump_logits.rs`](./tools/hipfire_qwen4_dump_logits.rs) |
+| `tensorfold` | `https://github.com/ashhart/TensorFold` | `0037d8f394d305d166925b93281a12d14f0d0d53` | `TensorFold/Qwen4-35B-A3B-TFQ-4.05` (`00db803b63c0`) + `RadixArk/Qwen4-35B-A3B-Dflash2` (Apache-2.0) | [`tools/tensorfold_hip_dump_logits.zig`](./tools/tensorfold_hip_dump_logits.zig) |
+| `rad` | `https://github.com/metaspartan/RAD` | `cdcd41ee3b0ce550c263ec07daabe88e177f4413` | `kusuriya-labs/Qwen4-35B-A3B-EXL3-INT8` (`--revision 4bpw` + `--revision ple-ngram4`, `shelf` と同一重み) | [`tools/rad_qwen4_dump_logits.rs`](./tools/rad_qwen4_dump_logits.rs) |
 
 ### 4.1 `shelf`
 `kusuriya-labs/Qwen4-35B-A3B-EXL3-INT8` から `--revision 4bpw`（本体 3 シャード, 18.23 GiB）と `--revision ple-ngram4`（`ngram_manifest.json` + `table_0000..0015.safetensors`, 10.10 GiB; `ple-ngram6` / `ple-ngram8` も選択可）を同一 `$MODEL_DIR` へ配置します。
@@ -280,6 +283,48 @@ ROCR_VISIBLE_DEVICES="$R9700_DEVICE" HSA_ENABLE_SDMA=0 \
   --model "$HIPFIRE_MODEL_HFQ" --kv-mode fp8 --max-seq 131072 --spec auto --continuous-batch-size 8
 ```
 
+TensorFold と RAD では、同時実行と長文でサーバーを切り替えます。まず同時実行用のサーバーに対して `--contexts none` を指定します。次にサーバーを停止し、`print-cmd --section speed` の `ctx_sweep` にあるコマンドで起動し直して `--concurrency none` を指定します。
+
+### 4.8 `tensorfold`（TFQ v6 + Zig 0.17.0 ネイティブ HIP）
+各ソースディレクトリと作業ディレクトリは絶対パスで指定してください。`QWEN4_TOK_DIR` は Qwen4 の `tokenizer.json` と `chat_template.jinja` があるディレクトリです。
+
+Zig 0.17.0 固定ビルド（`HSA_OVERRIDE_GFX_VERSION` 未設定必須）。HIP 側 KV キャッシュは BF16 固定かつストリームあたり DeltaNet バッファが大きいため、`concurrency_sweep`（`--context 3456 --parallel 16`、最大プロンプト + 1024 出力を収容しつつ 32 GiB R9700 の DFlash2 併用 16 並列枠に収まる最大窓）と `ctx_sweep`（`--context 131072 --parallel 1`）を 2 プロファイル分離起動します。
+
+```bash
+(cd "$TENSORFOLD_SRC" && unset HSA_OVERRIDE_GFX_VERSION && ROCR_VISIBLE_DEVICES="" HIP_VISIBLE_DEVICES="" \
+  zig build -Dgpu=gfx1201 -Dhipcc="$ROCM_PATH/bin/hipcc")
+mkdir -p "$TENSORFOLD_SRC/zig-out/native-hip/share/tensorfold/tokenizers/qwen4-ultra" && cp "$QWEN4_TOK_DIR/tokenizer.json" "$QWEN4_TOK_DIR/chat_template.jinja" "$TENSORFOLD_SRC/zig-out/native-hip/share/tensorfold/tokenizers/qwen4-ultra/"
+(set -eo pipefail; unset HSA_OVERRIDE_GFX_VERSION; export ROCR_VISIBLE_DEVICES="" HIP_VISIBLE_DEVICES=""; src=$(mktemp -d); trap 'rm -rf -- "$src"' EXIT; git -C "$TENSORFOLD_SRC" archive HEAD | tar -x -C "$src"; cd "$src"; cp "$REPRO_DIR/tools/tensorfold_hip_dump_logits.zig" zig/tests/flashnext_hip/main.zig; zig build tf-flashnext-hip-test -Dhip=true -Dhip-arch=gfx1201 -Dhipcc="$ROCM_PATH/bin/hipcc" -Doptimize=ReleaseFast; cp zig-out/bin/tf-flashnext-hip-test "$TENSORFOLD_SRC/zig-out/native-hip/bin/tensorfold_hip_dump_logits")
+
+# 速度サーバー起動（concurrency_sweep: c=1..16, ctx=3456）
+unset HSA_OVERRIDE_GFX_VERSION
+ROCR_VISIBLE_DEVICES="$R9700_DEVICE" HSA_ENABLE_SDMA=0 \
+  LD_LIBRARY_PATH="$ROCM_PATH/lib" \
+  TENSORFOLD_HIP="$ROCM_PATH/lib/libamdhip64.so" \
+  TENSORFOLD_MEMORY_RESERVE_GIB=0.5 \
+  "$TENSORFOLD_SRC/zig-out/native-hip/bin/tensorfold-native" serve "$TENSORFOLD_MODEL_DIR" \
+  --host 127.0.0.1 --port 18198 --name qwen4-35b-a3b --device 0 \
+  --context 3456 --parallel 16 --temperature 0 --prompt-cache-gib 0 --checkpoint-slots 0 \
+  --no-update-check --drafter "$DRAFT_QWEN4_DF2"
+```
+
+### 4.9 `rad`（metaspartan/RAD + EXL3-INT8）
+`shelf` と完全に同一の `kusuriya-labs/Qwen4-35B-A3B-EXL3-INT8`（`4bpw` + `ple-ngram4`）重みをゼロコピーで利用します。HC / PLE 線形層の精度劣化を防ぐため `--q8` + `RAD_HC_Q8=1` を有効化し、投機デコードは実測最速の DFlash2（`--dflash2 "$DRAFT_QWEN4_DF2"`、ロード時 `Q8_0` 自動量子化）を使用します。静的スロット KV の 32 GiB VRAM 制約に対応するため `concurrency_sweep`（`--ctx 4096 --max-seqs 16`）と `ctx_sweep`（`--ctx 135168 --max-seqs 1`）を分離起動し、`RAD_PREFIX_CACHE=0`・`RAD_MFLASHKV=0`・`RAD_SUFFIX_CORPUS_TOKENS=0` でクロスリクエストリークを防止します。
+
+```bash
+(cd "$RAD_SRC" && ROCR_VISIBLE_DEVICES="" HIP_VISIBLE_DEVICES="" ROCM_PATH="$ROCM_PATH" RAD_ARCH=gfx1201 RAD_JOBS=16 bash kernels/rocm/build.sh)
+(set -eo pipefail; unset HSA_OVERRIDE_GFX_VERSION; export ROCR_VISIBLE_DEVICES="" HIP_VISIBLE_DEVICES=""; src=$(mktemp -d); trap 'rm -rf -- "$src"' EXIT; git -C "$RAD_SRC" archive HEAD | tar -x -C "$src"; cd "$src"; cp "$RAD_SRC/kernels/rocm/librad_ops.so" kernels/rocm/; cp "$REPRO_DIR/tools/rad_qwen4_dump_logits.rs" crates/rad-core/examples/; CARGO_TARGET_DIR="$RAD_SRC/target" ROCM_PATH="$ROCM_PATH" RAD_BACKEND=rocm RUSTFLAGS="-C link-arg=-Wl,-rpath,$ROCM_PATH/lib" cargo build --release --locked -p rad-serve --bin rad -p rad-core --example rad_qwen4_dump_logits -j 16)
+unset HSA_OVERRIDE_GFX_VERSION
+
+# 速度サーバー起動（concurrency_sweep: c=1..16, ctx=4096）
+ROCR_VISIBLE_DEVICES="$R9700_DEVICE" HSA_ENABLE_SDMA=0 \
+  LD_LIBRARY_PATH="$RAD_SRC/kernels/rocm:$ROCM_PATH/lib" \
+  RAD_PREFIX_CACHE=0 RAD_MFLASHKV=0 RAD_SUFFIX_CORPUS_TOKENS=0 RAD_HC_Q8=1 \
+  "$RAD_SRC/target/release/rad" serve -m "$MODEL_DIR" --model-name qwen4-35b-a3b \
+  --port 18199 --gpus 0 --no-vision --no-mflashkv --q8 --kv-cache tq4 --ctx 4096 --max-seqs 16 \
+  --dflash2 "$DRAFT_QWEN4_DF2"
+```
+
 ---
 
 ## 5. BF16 参照 Logits 生成と KLD / KV / PLE 精度スイープ
@@ -305,6 +350,22 @@ python3 repro/generate_bf16_ref.py \
 - `strata_gsq_rco`: `--format strata_bin`（KV スイープ: `fp16`, `int8`, `fp8`, `k8v4`, `q4_0`）
 - `yasakani`: `--format raw_f32 --dump-manifest "$OUT_DIR/yasakani_dump_manifest.json"`（KV スイープ: `bf16`, `rotg4` / PLE スイープ: `ple8`, `ple4`。精度測定時はドラフト非ロード）
 - `hipfire`: `--format raw_f32 --dump-manifest "$OUT_DIR/dump_manifest.json"`（KV スイープ: `bf16`, `fp8`, `q8`）
+- `tensorfold`: `--format raw_f32`（[`tools/tensorfold_hip_dump_logits.zig`](./tools/tensorfold_hip_dump_logits.zig)、KV: `bf16` 固定）
+- `rad`: `--format raw_f32 --dump-manifest "$OUT_DIR/dump_manifest.json"`（[`tools/rad_qwen4_dump_logits.rs`](./tools/rad_qwen4_dump_logits.rs)、`RAD_SCREEN_LM_HEAD=0`、KV スイープ: `f16`, `tq4`, `tq3`）
+
+PLE は TensorFold では `fp8`、RAD では `ngram4` に固定します。TensorFold 用の TSV は次の手順で作成します。
+
+```bash
+export OUT_DIR="$WORKDIR/tensorfold_logits"
+mkdir -p "$OUT_DIR"
+export CASES_TSV="$OUT_DIR/cases.tsv"
+python3 - "$REPRO_DIR/cases.json" "$OUT_DIR" > "$CASES_TSV" <<'PYTHON'
+import json, sys
+from pathlib import Path
+for case in json.loads(Path(sys.argv[1]).read_text())["cases"]:
+    print(case["id"], Path(sys.argv[2]) / (case["id"] + ".f32"), ",".join(map(str, case["token_ids"])), sep="\t")
+PYTHON
+```
 
 ### 5.1 BF16 ノイズフロア計測（モデル非依存・層別ストリーミング法）
 
@@ -339,7 +400,7 @@ ROCR_VISIBLE_DEVICES="$R9700_DEVICE" HSA_ENABLE_SDMA=0   python3 repro/measure_b
 | 環境変数 | HuggingFace リポジトリ |
 | --- | --- |
 | `$MODEL_QWEN4_35B` | `kusuriya-labs/Qwen4-35B-A3B-EXL3-INT8` (`--revision 4bpw` + `--revision ple-ngram4`、同一ディレクトリへ配置; `ple-ngram6` / `ple-ngram8` も選択可) |
-| `$DRAFT_QWEN4_DF2` | 上流 `RadixArk/Qwen4-35B-A3B-Dflash2` から各自で条件確認・ローカル量子化（当サイトは重みを再配布しません） |
+| `$DRAFT_QWEN4_DF2` | `RadixArk/Qwen4-35B-A3B-Dflash2` のライセンスは `Apache-2.0` です（2026 年 12 月 7 日確認）。重みは配布元から取得し、必要に応じて手元で量子化してください。 |
 | `$MODEL_QWEN38_FLASH_NEXT` | `kusuriya-labs/Qwen3.8-Flash-Next-EXL3-INT8` (`--revision 4bpw` [5-bit 保護] + `--revision ple-ngram4`；4× R9700 では TP=4, EP=1 永続 Megakernel 構成を評価) |
 | `$MODEL_HY4_FLASH` / `$ENGRAM_HY4` | `kusuriya-labs/Hy4-flash-EXL3-INT8` (`--revision 4bpw` [5-bit 保護] / `--revision engram-ngram4`、別 `--engram-dir`) |
 | `$DFLY2_HY4` | `kusuriya-labs/Hy4-flash-EXL3-INT8` (`--revision dfly-4bpw`、別 `--dfly-dir`) |

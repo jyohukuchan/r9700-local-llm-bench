@@ -146,7 +146,7 @@
       <section class="dashboard-section bottom-notes-section" id="methodology-and-weights-section" aria-label="DFlash2 重み出典および BF16 ノイズフロア計測方法">
         <aside class="measurement-notes" id="dflash2-weights-notes" aria-labelledby="draft-source-heading">
           <h2 id="draft-source-heading">DFlash2 の測定条件と重みの出所</h2>
-          <p>shelf の R9700 1枚・2枚の測定には、RadixArk/Qwen4-35B-A3B-Dflash2 を手元で量子化して使用しました。2026年12月7日確認時点で上流のモデルカードと配布ファイルにはライセンスの明記がありません。当サイトは重みを再配布しません。利用する方は上流の条件を確認し、ご自身で量子化のうえ、自己責任で使用してください。 <a href="https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2/tree/main">上流の配布元</a></p>
+          <p>shelf の R9700 1枚・2枚および TensorFold・RAD の測定には、RadixArk/Qwen4-35B-A3B-Dflash2 を使用しました（shelf は手元で EXL3-INT8 量子化、TensorFold はロード時 MLX 4-bit、RAD はロード時 Q8_0 自動量子化）。RadixArk/Qwen4-35B-A3B-Dflash2 のライセンスは Apache-2.0 です（2026 年 12 月 7 日確認）。当サイトは重みを再配布しません。利用する方は上流リポジトリから取得してください。 <a href="https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2/tree/main">上流の配布元</a></p>
           <p>YASAKANI v0.6.7 の速度・VRAM 測定には、yasakani-dev/Qwen4-35B-A3B-YASAKANI の Max-Quality 32 GB v2 と PLE8 に、同リポジトリで再配布されている DFlash2 の Q8 版（q4_dflash2_q8.yskn）を組み合わせました。KV・PLE の精度測定ではドラフトを読み込んでいません。 <a href="https://huggingface.co/yasakani-dev/Qwen4-35B-A3B-YASAKANI">YASAKANI の配布元</a> · <a href="https://github.com/yasakani-dev/yasakani/blob/90707b7f2/src/qwen4/q4_dflash2.hpp">原モデルを示す実装</a></p>
         </aside>
 

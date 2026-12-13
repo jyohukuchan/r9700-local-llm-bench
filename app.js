@@ -124,7 +124,7 @@
     engParetoFrontier: "パレートフロンティア",
     engParetoOptimal: "パレート最適点",
     refBadge: (r) => `基準: ${r}`,
-    engCardTitle: (model, n) => `${model} — ${n} 系列比較（6 エンジン）`,
+    engCardTitle: (model, n, engCount = Math.max(1, n - 1)) => `${model} — ${n} 系列比較（${engCount} エンジン）`,
     shelfTotalCallout: "shelf 総スループット (c=16)",
     shelfPerUserCallout: "shelf 1ユーザーあたり (c=1)",
     engSummaryClosed: (n) => `エンジン別サマリー表を表示（${n}系列）`,
@@ -263,13 +263,14 @@
     noiseFloorRowSub: (fp32, c256, sdpa) => `FP32: ${fp32} · chunk256: ${c256} · SDPA: ${sdpa}`,
     noiseFloorRowSpeedNote: "精度基準帯（速度対象外）",
     ttNoiseFloorLine: (minS, maxS, fp32) => `BF16 ノイズフロア帯: ${minS}–${maxS} nats（FP32 対 BF16: ${fp32}）`,
-    arTop3Title: "投機有り c=1 上位 3 エンジン：AR vs 投機 比較（開発目線の改善余地）",
+    radThinkingNote: "RAD v0.77.2 は thinking_budget に未対応のため、同時実行と非投機（AR）の計測では RAD のみ enable_thinking=False を指定しました。他の系列は思考に最大 512 トークンを割り当てています。生成内容が異なるため、速度を比較する際はこの違いにご注意ください。長文計測では全系列で思考を無効にしています。",
+    arTop3Title: "非投機（AR）と投機デコードの速度比較",
     arTop3Sub: (proto) =>
-      `投機有り c=1 デコード速度の上位 3 エンジンを同一条件（${proto}）で非投機 (AR) 追加計測し、素のカーネル実力値と投機倍率を可視化`,
-    arTop3Pill: "AR vs 投機 (c=1 上位3)",
+      `各エンジンで投機デコードの有無による速度の違いを比較します（${proto}）。順位はこの表の対象内での投機デコード速度順です。`,
+    arTop3Pill: "AR vs 投機 (c=1)",
     arTop3LegendAr: "非投機 (AR · c=1)",
     arTop3LegendSpec: "投機あり (Spec · c=1)",
-    arTop3ChartAria: (model) => `${model} 投機有り c=1 上位 3 エンジンの AR vs 投機 比較棒グラフ`,
+    arTop3ChartAria: (model) => `${model} 非投機と投機デコードの速度比較（c=1）`,
     arTop3YAxis: "c=1 Decode [tok/s]",
     arTop3ThRank: "順位",
     arTop3ThEngine: "エンジン",
@@ -380,7 +381,9 @@
     strata: { colorVar: "--eng-strata", shape: "triangle", name: "Strata (Balanced)" },
     strata_gsq_rco: { colorVar: "--eng-strata-gsq", shape: "inv-triangle", name: "Strata (GSQ-RCO)" },
     yasakani: { colorVar: "--eng-yasakani", shape: "hex", name: "YASAKANI" },
-    hipfire: { colorVar: "--eng-hipfire", shape: "star", name: "hipfire" }
+    hipfire: { colorVar: "--eng-hipfire", shape: "star", name: "hipfire" },
+    tensorfold: { colorVar: "--eng-tensorfold", shape: "pentagon", name: "TensorFold" },
+    rad: { colorVar: "--eng-rad", shape: "plus", name: "RAD (EXL3-INT8)" }
   };
 
   const KV_ACC_CHART_ENGINE_ORDER = [
@@ -390,7 +393,9 @@
     "llama_cpp",
     "strata",
     "strata_gsq_rco",
-    "hipfire"
+    "hipfire",
+    "tensorfold",
+    "rad"
   ];
   const KV_ACC_DEFAULT_CHART_ENGINES = ["shelf", "radiance", "yasakani"];
   const KV_ACC_CHART_ENGINES_STORAGE_KEY = "shelf-bench-kv-chart-engines-v1";
@@ -1254,6 +1259,33 @@
       const h = r * 1.22;
       const w = r * 1.18;
       const pts = `${x},${y - h} ${x + w},${y + h * 0.78} ${x - w},${y + h * 0.78}`;
+      return `<polygon points="${pts}" fill="${fillAttr}" stroke="${strokeAttr}" stroke-width="${sw}" />`;
+    }
+    if (shape === "pentagon") {
+      const pr = r * 1.22;
+      const pts = [0, 1, 2, 3, 4].map((i) => {
+        const ang = (-90 + i * 72) * (Math.PI / 180);
+        return `${(x + pr * Math.cos(ang)).toFixed(1)},${(y + pr * Math.sin(ang)).toFixed(1)}`;
+      }).join(" ");
+      return `<polygon points="${pts}" fill="${fillAttr}" stroke="${strokeAttr}" stroke-width="${sw}" />`;
+    }
+    if (shape === "plus") {
+      const a = r * 1.22;
+      const b = r * 0.44;
+      const pts = [
+        `${x - b},${y - a}`,
+        `${x + b},${y - a}`,
+        `${x + b},${y - b}`,
+        `${x + a},${y - b}`,
+        `${x + a},${y + b}`,
+        `${x + b},${y + b}`,
+        `${x + b},${y + a}`,
+        `${x - b},${y + a}`,
+        `${x - b},${y + b}`,
+        `${x - a},${y + b}`,
+        `${x - a},${y - b}`,
+        `${x - b},${y - b}`
+      ].join(" ");
       return `<polygon points="${pts}" fill="${fillAttr}" stroke="${strokeAttr}" stroke-width="${sw}" />`;
     }
     return `<circle cx="${x}" cy="${y}" r="${r}" fill="${fillAttr}" stroke="${strokeAttr}" stroke-width="${sw}" />`;
@@ -3803,9 +3835,10 @@
               ${nf ? `<a class="meta-pill noise-floor-pill" href="#bf16-noise-floor-methodology" title="${escapeHtml(nf.tooltipText)}">${escapeHtml(I18N.noiseFloorBadge(nf.bandMinShort, nf.bandMaxShort))}</a>` : ""}
             </div>
             <div class="model-line">
-              <h2 class="model-name">${escapeHtml(I18N.engCardTitle(card.model, allEngines.length))}</h2>
+              <h2 class="model-name">${escapeHtml(I18N.engCardTitle(card.model, allEngines.length, new Set(allEngines.map((e) => (e.id === "strata_gsq_rco" ? "strata" : e.id))).size))}</h2>
               <span class="quant-meta">${escapeHtml(allEngines.map((e) => e.name).join(" / "))}</span>
             </div>
+            ${allEngines.some((e) => e.id === "rad") ? `<p class="quant-meta">${escapeHtml(I18N.radThinkingNote)}</p>` : ""}
           </div>
 
           <div class="card-callout">
@@ -4508,7 +4541,7 @@
     const primaryCompareId = overlayIds[0] || null;
     const primaryCompareMeta = primaryCompareId ? getSnapshotMeta(primaryCompareId) : null;
 
-    const engineOrder = ["shelf", "radiance", "yasakani", "llama_cpp", "strata", "strata_gsq_rco", "hipfire"];
+    const engineOrder = ["shelf", "radiance", "yasakani", "llama_cpp", "strata", "strata_gsq_rco", "hipfire", "tensorfold", "rad"];
     const availableEngines = [
       ...engineOrder.filter((eid) => allRows.some((r) => r.engine_id === eid)),
       ...Array.from(new Set(allRows.map((r) => r.engine_id))).filter((eid) => !engineOrder.includes(eid))
