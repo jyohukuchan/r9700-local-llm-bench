@@ -333,12 +333,14 @@ ROCR_VISIBLE_DEVICES="$R9700_DEVICE" HSA_ENABLE_SDMA=0   python3 repro/measure_b
 
 ## 6. Section 2（構成別スループット: R9700 1× / 2× / 4×）の再現
 
+公開する 4 構成は、Qwen4-35B-A3B（1 枚、2 枚で TP=2）、Qwen3.8-Flash-Next（4 枚で TP=4）、Hy4-Flash（4 枚で TP=4）です。いずれも EP=1 です。
+
 ### 6.1 公開モデル対応表（HuggingFace）
 | 環境変数 | HuggingFace リポジトリ |
 | --- | --- |
 | `$MODEL_QWEN4_35B` | `kusuriya-labs/Qwen4-35B-A3B-EXL3-INT8` (`--revision 4bpw` + `--revision ple-ngram4`、同一ディレクトリへ配置; `ple-ngram6` / `ple-ngram8` も選択可) |
 | `$DRAFT_QWEN4_DF2` | 上流 `RadixArk/Qwen4-35B-A3B-Dflash2` から各自で条件確認・ローカル量子化（当サイトは重みを再配布しません） |
-| `$MODEL_QWEN38_FLASH_NEXT` | `kusuriya-labs/Qwen3.8-Flash-Next-EXL3-INT8` (`--revision 4bpw` [5-bit 保護] + `--revision ple-ngram4`；4× R9700 では EP4 と TP4 永続 Megakernel の両構成を評価) |
+| `$MODEL_QWEN38_FLASH_NEXT` | `kusuriya-labs/Qwen3.8-Flash-Next-EXL3-INT8` (`--revision 4bpw` [5-bit 保護] + `--revision ple-ngram4`；4× R9700 では TP=4, EP=1 永続 Megakernel 構成を評価) |
 | `$MODEL_HY4_FLASH` / `$ENGRAM_HY4` | `kusuriya-labs/Hy4-flash-EXL3-INT8` (`--revision 4bpw` [5-bit 保護] / `--revision engram-ngram4`、別 `--engram-dir`) |
 | `$DFLY2_HY4` | `kusuriya-labs/Hy4-flash-EXL3-INT8` (`--revision dfly-4bpw`、別 `--dfly-dir`) |
 
@@ -351,12 +353,6 @@ python3 "$SHELF_SRC/tools/hy4_flash/placement.py" \
   --model "$MODEL_HY4_FLASH" --draft "$DFLY2_HY4" \
   --tensor-parallel 4 --capacity 32 32 32 32 \
   --tokens 4096 --max-concurrent-requests 16 --output owners-tp4.json
-
-# TP2 / EP2 (owners-tp2-ep2.json)
-python3 "$SHELF_SRC/tools/hy4_flash/placement.py" \
-  --model "$MODEL_HY4_FLASH" --draft "$DFLY2_HY4" \
-  --tensor-parallel 2 --capacity 32 32 \
-  --tokens 4096 --max-concurrent-requests 16 --output owners-tp2-ep2.json
 ```
 
 ### 6.3 `--serve-stdio` JSONL プロトコルおよび OpenAI 互換での再現
