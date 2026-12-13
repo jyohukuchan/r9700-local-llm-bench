@@ -23,7 +23,8 @@
   - **コード出力検証ゲート**: ストリーミングチャンクを `reasoning_content`（またはインライン `<think>...</think>`）と `content` に分離集計し、本文に実コード構文が含まれることを自動検証します。
   - **反復回数**: `c = 1, 2` は各 2 回、`c = 4, 8, 16` は各 1 回の中央値。
   - **共通早期打ち切り規則（`< 10.0 tok/s/user`）**: 同時実行数 `c` を昇順に計測し、`user_decode_tps < 10.0` を下回った時点で上位の同時実行数（例: `c = 8, 16`）をスキップ（`skipped_low_user_tps: true`）します（[`repro/cutoff.py`](./cutoff.py)）。
-  - **`shelf` 2 プロファイル分割**: 32 GiB VRAM 内で高効率なプリフィルと高並列を両立するため、`c <= 4` + 長文 `ctx_sweep` は `--max-concurrent-requests 4 --prefill-chunk 4096 --max-num-batched-tokens 4096`、`c >= 8` は `--max-concurrent-requests 16 --prefill-chunk 2048 --max-num-batched-tokens 2048` で起動します。
+  - **`shelf` 単一サーバー統合起動**: 実サービング条件への一致と計測安定性のため、`c = 1..16` および長文 `ctx_sweep` を単一サーバー起動（`--max-concurrent-requests 16 --prefill-chunk 2048 --max-num-batched-tokens 2048 --kv-cache-dtype rotg4:k4v4 --mtp --mtp-drafts 2`）で一括計測します。
+  - **投機有り `c=1` 上位 3 エンジンの非投機 (AR) 追加計測**: 全 7 エンジンの投機有効計測完了後、投機有り `c=1` デコード速度の上位 3 エンジンを自動選定し、同一条件（`pp2048 -> tg1024`）で投機を無効化した AR ベースラインを追加計測して別グラフに表示します。
 - **長文コンテキストスイープ（`ctx_sweep`）**: `2Ki (2048)` / `16Ki (16384)` / `128Ki (131072)`、`c = 1`
   - **出力長・思考設定**: `tg = 128`、`chat_template_kwargs: {"enable_thinking": false}`（`reasoning_effort` 非付与）で純粋なプリフィル・長文デコードスケーリングを計測します。
   - **反復回数**: `2Ki`・`16Ki` 各 2 回、`128Ki` 1 回。
@@ -119,17 +120,7 @@ cmake -S "$SHELF_SRC" -B "$SHELF_BUILD" -G Ninja -DCMAKE_BUILD_TYPE=Release \
   -DSHELF_ROCM_ROOT="$ROCM_PATH" -DSHELF_BUILD_BENCHMARKS=ON -DSHELF_BUILD_TESTS=OFF -DSHELF_HIP_GRAPH=ON
 cmake --build "$SHELF_BUILD" --target shelf-compute shelf-bench shelf-server-stage -j 16
 
-# 速度プロファイル 1: c=1,2,4 + ctx_sweep (prefill-chunk 4096)
-ROCR_VISIBLE_DEVICES="$R9700_DEVICE" HSA_ENABLE_SDMA=0 LD_LIBRARY_PATH="$SHELF_BUILD:$ROCM_PATH/lib" \
-  python3 "$SHELF_BUILD/shelf-server" --model-dir "$MODEL_DIR" --compute "$SHELF_BUILD/shelf-compute" \
-  --model qwen4-35b-a3b --host 127.0.0.1 --port 18195 --device 0 \
-  --max-concurrent-requests 4 --max-seq-len 131072 --max-num-batched-tokens 4096 --prefill-chunk 4096 \
-  --prefix-cache 0 --kv-cache-dtype rotg4:k4v4 --mtp --mtp-drafts 2
-# 別端末で実行:
-PYTHONPATH=. python3 -m repro.run_bench speed --engine shelf --base-url http://127.0.0.1:18195 \
-  --concurrency 1,2,4 --contexts 2048,16384,131072 --max-concurrency 4 --out "$WORKDIR/shelf_low.json"
-
-# 速度プロファイル 2: c=8,16 (prefill-chunk 2048)
+# 単一サーバー起動: c=1,2,4,8,16 + ctx_sweep 一括 (prefill-chunk 2048)
 ROCR_VISIBLE_DEVICES="$R9700_DEVICE" HSA_ENABLE_SDMA=0 LD_LIBRARY_PATH="$SHELF_BUILD:$ROCM_PATH/lib" \
   python3 "$SHELF_BUILD/shelf-server" --model-dir "$MODEL_DIR" --compute "$SHELF_BUILD/shelf-compute" \
   --model qwen4-35b-a3b --host 127.0.0.1 --port 18195 --device 0 \
@@ -137,7 +128,7 @@ ROCR_VISIBLE_DEVICES="$R9700_DEVICE" HSA_ENABLE_SDMA=0 LD_LIBRARY_PATH="$SHELF_B
   --prefix-cache 0 --kv-cache-dtype rotg4:k4v4 --mtp --mtp-drafts 2
 # 別端末で実行:
 PYTHONPATH=. python3 -m repro.run_bench speed --engine shelf --base-url http://127.0.0.1:18195 \
-  --concurrency 8,16 --contexts none --max-concurrency 16 --out "$WORKDIR/shelf_high.json"
+  --concurrency 1,2,4,8,16 --contexts 2048,16384,131072 --max-concurrency 16 --out "$WORKDIR/shelf_speed.json"
 ```
 
 ### 4.2 `llama.cpp`
@@ -340,15 +331,15 @@ ROCR_VISIBLE_DEVICES="$R9700_DEVICE" HSA_ENABLE_SDMA=0   python3 repro/measure_b
 
 ---
 
-## 6. Section 2（6 構成スループット: R9700 1× / 2× / 4×）の再現
+## 6. Section 2（構成別スループット: R9700 1× / 2× / 4×）の再現
 
 ### 6.1 公開モデル対応表（HuggingFace）
 | 環境変数 | HuggingFace リポジトリ |
 | --- | --- |
 | `$MODEL_QWEN4_35B` | `kusuriya-labs/Qwen4-35B-A3B-EXL3-INT8` (`--revision 4bpw` + `--revision ple-ngram4`、同一ディレクトリへ配置; `ple-ngram6` / `ple-ngram8` も選択可) |
 | `$DRAFT_QWEN4_DF2` | 上流 `RadixArk/Qwen4-35B-A3B-Dflash2` から各自で条件確認・ローカル量子化（当サイトは重みを再配布しません） |
-| `$MODEL_QWEN38_FLASH_NEXT` | `kusuriya-labs/Qwen3.8-Flash-Next-EXL3-INT8` (`--revision 4bpw` + `--revision ple-ngram4`) |
-| `$MODEL_HY4_FLASH` / `$ENGRAM_HY4` | `kusuriya-labs/Hy4-flash-EXL3-INT8` (`--revision 4bpw` / `--revision engram-ngram4`、別 `--engram-dir`) |
+| `$MODEL_QWEN38_FLASH_NEXT` | `kusuriya-labs/Qwen3.8-Flash-Next-EXL3-INT8` (`--revision 4bpw` [5-bit 保護] + `--revision ple-ngram4`；4× R9700 では EP4 と TP4 永続 Megakernel の両構成を評価) |
+| `$MODEL_HY4_FLASH` / `$ENGRAM_HY4` | `kusuriya-labs/Hy4-flash-EXL3-INT8` (`--revision 4bpw` [5-bit 保護] / `--revision engram-ngram4`、別 `--engram-dir`) |
 | `$DFLY2_HY4` | `kusuriya-labs/Hy4-flash-EXL3-INT8` (`--revision dfly-4bpw`、別 `--dfly-dir`) |
 
 ### 6.2 `Hy4-Flash` 4× R9700 Placement JSON 生成
@@ -386,7 +377,7 @@ python3 "$SHELF_SRC/tools/hy4_flash/placement.py" \
 同期 I/O を使う環境では、リングを作成せずに同期読み書きを実行できる `kv-tier` ライブラリが必要です。
 
 - **Section 3（KV 階層化: `shelf-bench kv-tier`）**: 共通プリフィックス `16Ki` / `128Ki` + 新規 128 トークンに対し、Cold（再計算）・L1 VRAM・L2 RAM・L3 NVMe SSD の TTFT・実効 Prefill・復元帯域・出力パリティを比較。
-- **Section 4（マルチターン・エージェント負荷: `shelf-bench multi-turn`）**: `12 sessions × 8 turns`、セッションごとの初期プリフィックス `16Ki`、各ターン入力 128 / 生成 128 トークン、同時実行 `c = 4`、`--prefix-cache-policy geometric`、L1 チェックポイント 4 枠、L2 = 2048 MiB、L3 = 8192 MiB の 4 モード（`cache_off`, `l1_only`, `l1_l2_ram`, `l1_l2_l3_ssd`）で比較。
+- **Section 4（マルチターン・エージェント負荷: `shelf-bench multi-turn`）**: `12 sessions × 8 turns`、セッションごとの初期プリフィックス `16Ki`、各ターン入力 128 / 生成 128 トークン、同時実行 `c = 4`、`--prefix-cache-policy geometric`、L1 チェックポイント 4 枠、L2 = 2048 MiB、L3 = 8192 MiB の 4 モード（`cache_off`, `l1_only`, `l1_l2_ram`, `l1_l2_l3_ssd`）で比較。`shelf-bench multi-turn --help` が `--mtp` に対応しているビルドでは自動的に `--mtp --mtp-drafts 2` を付与し、未対応ビルドでは従来 AR へ自動フォールバックします。
 
 ```bash
 # Section 3: KV キャッシュ階層化
