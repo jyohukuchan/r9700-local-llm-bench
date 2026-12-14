@@ -264,6 +264,8 @@
     noiseFloorRowSpeedNote: "精度基準帯（速度対象外）",
     ttNoiseFloorLine: (minS, maxS, fp32) => `BF16 ノイズフロア帯: ${minS}–${maxS} nats（FP32 対 BF16: ${fp32}）`,
     radThinkingNote: "RAD v0.77.2 は thinking_budget に未対応のため、同時実行と非投機（AR）の計測では RAD のみ enable_thinking=False を指定しました。他の系列は思考に最大 512 トークンを割り当てています。生成内容が異なるため、速度を比較する際はこの違いにご注意ください。長文計測では全系列で思考を無効にしています。",
+    shelfMcuName: "shelf (GPU-MCU・実験)",
+    shelfMcuNote: "shelf (GPU-MCU・実験) は shelf と同一バイナリ・同一モデルに対し、Opt-in 環境変数（SHELF_MCU_BATCH_DECODE=1 SHELF_MCU_SHARED_WGP=1）のみを有効化した実験系列です（既定の shelf は OFF を維持）。単一 GPU・純粋デコード c=1..4 で GPU-MCU 経路が動作し、Prefill・MTP Verify・c≥5 等は標準 HIP / HIP Graph へ自動フォールバックします。",
     arTop3Title: "非投機（AR）と投機デコードの速度比較",
     arTop3Sub: (proto) =>
       `各エンジンで投機デコードの有無による速度の違いを比較します（${proto}）。順位はこの表の対象内での投機デコード速度順です。`,
@@ -376,6 +378,7 @@
 
   const ENGINE_META = {
     shelf: { colorVar: "--eng-shelf", shape: "circle", name: "shelf" },
+    shelf_mcu: { colorVar: "--eng-shelf-mcu", shape: "ring", dash: "6 3", name: I18N.shelfMcuName },
     llama_cpp: { colorVar: "--eng-llama", shape: "diamond", name: "llama.cpp" },
     radiance: { colorVar: "--eng-radiance", shape: "square", name: "Radiance" },
     strata: { colorVar: "--eng-strata", shape: "triangle", name: "Strata (Balanced)" },
@@ -388,6 +391,7 @@
 
   const KV_ACC_CHART_ENGINE_ORDER = [
     "shelf",
+    "shelf_mcu",
     "radiance",
     "yasakani",
     "llama_cpp",
@@ -612,6 +616,9 @@
     }
     if (meta.shape === "inv-triangle") {
       return `<span class="eng-swatch shape-inv-triangle" style="border-top-color: var(${meta.colorVar});" aria-hidden="true"></span>`;
+    }
+    if (meta.shape === "ring") {
+      return `<span class="eng-swatch shape-ring" style="border-color: var(${meta.colorVar});" aria-hidden="true"></span>`;
     }
     return `<span class="eng-swatch shape-${meta.shape}" style="background: var(${meta.colorVar});" aria-hidden="true"></span>`;
   }
@@ -1288,6 +1295,10 @@
       ].join(" ");
       return `<polygon points="${pts}" fill="${fillAttr}" stroke="${strokeAttr}" stroke-width="${sw}" />`;
     }
+    if (shape === "ring") {
+      const rr = (r * 0.96).toFixed(1);
+      return `<g><circle cx="${x}" cy="${y}" r="${(r * 1.12).toFixed(1)}" fill="${strokeBg}" stroke="${strokeBg}" stroke-width="1.4" /><circle cx="${x}" cy="${y}" r="${rr}" fill="${strokeBg}" stroke="${color}" stroke-width="2.6" /></g>`;
+    }
     return `<circle cx="${x}" cy="${y}" r="${r}" fill="${fillAttr}" stroke="${strokeAttr}" stroke-width="${sw}" />`;
   }
 
@@ -1395,8 +1406,9 @@
       }
       if (pts.length >= 2) {
         const d = pts.map((pt, i) => `${i === 0 ? "M" : "L"}${pt.x.toFixed(1)},${pt.y.toFixed(1)}`).join(" ");
+        const dashAttr = meta.dash ? ` stroke-dasharray="${meta.dash}"` : "";
         currentLayers.push(
-          `<path d="${d}" fill="none" stroke="${color}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" />`
+          `<path d="${d}" fill="none" stroke="${color}" stroke-width="3.2"${dashAttr} stroke-linecap="round" stroke-linejoin="round" />`
         );
       }
       for (const pt of pts) {
@@ -2631,8 +2643,9 @@
       }
       if (pts.length >= 2) {
         const d = pts.map((pt, i) => `${i === 0 ? "M" : "L"}${pt.x.toFixed(1)},${pt.y.toFixed(1)}`).join(" ");
+        const dashAttr = meta.dash ? ` stroke-dasharray="${meta.dash}"` : "";
         currentLayers.push(
-          `<path d="${d}" fill="none" stroke="${color}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" />`
+          `<path d="${d}" fill="none" stroke="${color}" stroke-width="3.2"${dashAttr} stroke-linecap="round" stroke-linejoin="round" />`
         );
       }
       const markerR = pts.length === 1 ? 7.2 : 5.8;
@@ -3835,10 +3848,11 @@
               ${nf ? `<a class="meta-pill noise-floor-pill" href="#bf16-noise-floor-methodology" title="${escapeHtml(nf.tooltipText)}">${escapeHtml(I18N.noiseFloorBadge(nf.bandMinShort, nf.bandMaxShort))}</a>` : ""}
             </div>
             <div class="model-line">
-              <h2 class="model-name">${escapeHtml(I18N.engCardTitle(card.model, allEngines.length, new Set(allEngines.map((e) => (e.id === "strata_gsq_rco" ? "strata" : e.id))).size))}</h2>
+              <h2 class="model-name">${escapeHtml(I18N.engCardTitle(card.model, allEngines.length, new Set(allEngines.map((e) => (e.id === "strata_gsq_rco" ? "strata" : e.id === "shelf_mcu" ? "shelf" : e.id))).size))}</h2>
               <span class="quant-meta">${escapeHtml(allEngines.map((e) => e.name).join(" / "))}</span>
             </div>
             ${allEngines.some((e) => e.id === "rad") ? `<p class="quant-meta">${escapeHtml(I18N.radThinkingNote)}</p>` : ""}
+            ${allEngines.some((e) => e.id === "shelf_mcu") ? `<p class="quant-meta">${escapeHtml(I18N.shelfMcuNote)}</p>` : ""}
           </div>
 
           <div class="card-callout">
@@ -4161,8 +4175,9 @@
 
       if (mainPts.length >= 2) {
         const d = mainPts.map((pt, i) => `${i === 0 ? "M" : "L"}${pt.x.toFixed(1)},${pt.y.toFixed(1)}`).join(" ");
+        const dashAttr = meta.dash ? ` stroke-dasharray="${meta.dash}"` : "";
         engLines.push(
-          `<path d="${d}" fill="none" stroke="${color}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" opacity="0.9" />`
+          `<path d="${d}" fill="none" stroke="${color}" stroke-width="2.6"${dashAttr} stroke-linecap="round" stroke-linejoin="round" opacity="0.9" />`
         );
       }
 
@@ -4541,7 +4556,7 @@
     const primaryCompareId = overlayIds[0] || null;
     const primaryCompareMeta = primaryCompareId ? getSnapshotMeta(primaryCompareId) : null;
 
-    const engineOrder = ["shelf", "radiance", "yasakani", "llama_cpp", "strata", "strata_gsq_rco", "hipfire", "tensorfold", "rad"];
+    const engineOrder = ["shelf", "shelf_mcu", "radiance", "yasakani", "llama_cpp", "strata", "strata_gsq_rco", "hipfire", "tensorfold", "rad"];
     const availableEngines = [
       ...engineOrder.filter((eid) => allRows.some((r) => r.engine_id === eid)),
       ...Array.from(new Set(allRows.map((r) => r.engine_id))).filter((eid) => !engineOrder.includes(eid))
