@@ -1,7 +1,7 @@
 {
   "data_mode": "measured",
-  "default_snapshot_id": "2026-12-15_51c11795",
-  "notice": "2026-12-15 · shelf 51c11795 · 公開カード全 10 件 · R9700 推奨 TP 全 4 構成 · Option B pp2048→tg1024",
+  "default_snapshot_id": "2026-12-15_b1affd55",
+  "notice": "2026-12-15 · shelf b1affd55 · 公開カード全 10 件 · R9700 推奨 TP 全 4 構成 · Option B pp2048→tg1024",
   "project": "shelf",
   "schema_version": "1.1",
   "title": "R9700 Local LLM Benchmark",
@@ -20,10 +20,10 @@
   ],
   "snapshots": [
     {
-      "commit": "51c11795",
+      "commit": "b1affd55",
       "date": "2026-12-15",
-      "file": "data/snapshots/2026-12-15_51c11795.json",
-      "id": "2026-12-15_51c11795",
+      "file": "data/snapshots/2026-12-15_b1affd55.json",
+      "id": "2026-12-15_b1affd55",
       "label": "Latest (2026-12-15)",
       "note": "1× R9700・10 系列の日次実測。その他の構成は直近の実測値を継承。",
       "role": "latest",
