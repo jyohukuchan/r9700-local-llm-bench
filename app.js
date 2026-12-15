@@ -265,7 +265,7 @@
     ttNoiseFloorLine: (minS, maxS, fp32) => `BF16 ノイズフロア帯: ${minS}–${maxS} nats（FP32 対 BF16: ${fp32}）`,
     radThinkingNote: "RAD v0.77.2 は thinking_budget に未対応のため、同時実行と非投機（AR）の計測では RAD のみ enable_thinking=False を指定しました。他の系列は思考に最大 512 トークンを割り当てています。生成内容が異なるため、速度を比較する際はこの違いにご注意ください。長文計測では全系列で思考を無効にしています。",
     shelfMcuName: "shelf (GPU-MCU・実験)",
-    shelfMcuNote: "shelf (GPU-MCU・実験) は shelf と同一バイナリ・同一モデルに対し、Opt-in 環境変数（SHELF_MCU_BATCH_DECODE=1 SHELF_MCU_SHARED_WGP=1）のみを有効化した実験系列です（既定の shelf は OFF を維持）。単一 GPU・純粋デコード c=1..4 で GPU-MCU 経路が動作し、Prefill・MTP Verify・c≥5 等は標準 HIP / HIP Graph へ自動フォールバックします。",
+    shelfMcuNote: "shelf (GPU-MCU・実験) は shelf と同一バイナリ・同一モデルに対し、Opt-in 環境変数（SHELF_MCU_MTP=2 SHELF_MCU_BATCH_DECODE=1 SHELF_MCU_SHARED_WGP=1）のみを有効化した実験系列です（既定の shelf は OFF を維持）。単一 GPU で c=1 MTP は自律 GPU-MCU 経路、c=2..16 の純粋デコード（AR 等）は共有 WGP 64-CU GPU-MCU バッチ経路が動作し、Prefill や c≥2 MTP Verify 等は標準 HIP / HIP Graph へ自動フォールバックします。",
     arTop3Title: "非投機（AR）と投機デコードの速度比較",
     arTop3Sub: (proto) =>
       `各エンジンで投機デコードの有無による速度の違いを比較します（${proto}）。順位はこの表の対象内での投機デコード速度順です。`,
