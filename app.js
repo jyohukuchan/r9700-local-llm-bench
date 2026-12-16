@@ -264,8 +264,6 @@
     noiseFloorRowSpeedNote: "精度基準帯（速度対象外）",
     ttNoiseFloorLine: (minS, maxS, fp32) => `BF16 ノイズフロア帯: ${minS}–${maxS} nats（FP32 対 BF16: ${fp32}）`,
     radThinkingNote: "RAD v0.77.2 は thinking_budget に未対応のため、同時実行と非投機（AR）の計測では RAD のみ enable_thinking=False を指定しました。他の系列は思考に最大 512 トークンを割り当てています。生成内容が異なるため、速度を比較する際はこの違いにご注意ください。長文計測では全系列で思考を無効にしています。",
-    shelfMcuName: "shelf (GPU-MCU・実験)",
-    shelfMcuNote: "shelf (GPU-MCU・実験) は shelf と同一バイナリ・同一モデルに対し、Opt-in 環境変数（SHELF_MCU_MTP=2 SHELF_MCU_BATCH_DECODE=1 SHELF_MCU_SHARED_WGP=1）のみを有効化した実験系列です（既定の shelf は OFF を維持）。単一 GPU で c=1 MTP は自律 GPU-MCU 経路、c=2..16 の純粋デコード（AR 等）は共有 WGP 64-CU GPU-MCU バッチ経路が動作し、Prefill や c≥2 MTP Verify 等は標準 HIP / HIP Graph へ自動フォールバックします。",
     arTop3Title: "非投機（AR）と投機デコードの速度比較",
     arTop3Sub: (proto) =>
       `各エンジンで投機デコードの有無による速度の違いを比較します（${proto}）。順位はこの表の対象内での投機デコード速度順です。`,
@@ -290,7 +288,19 @@
     mtaMtpBadge: (k) => `MTP K=${k}`,
     mtaArBadge: "非投機 (AR)",
     mtaThMeanAccept: "平均受理",
-    mtaTtMeanAccept: (val) => `平均受理: ${val} tok/step`
+    mtaTtMeanAccept: (val) => `平均受理: ${val} tok/step`,
+    samplingBadgeHf: "Sampling: HF公式推奨 (T=1.0 / 0.7)",
+    samplingBadgeGreedy: "Sampling: Greedy (T=0.0)",
+    samplingBadgeHfTip:
+      "HF Qwen/Qwen4-35B-A3B 公式推奨 Sampling（Thinking: T=1.0, top_p=0.95, top_k=20, min_p=0.0, presence_penalty=0.0 / Non-thinking: T=0.7, top_p=0.80, top_k=20, min_p=0.0, presence_penalty=1.5）。クリックで計測プロトコル変更履歴へ移動",
+    samplingBadgeGreedyTip:
+      "Greedy 計測（temperature=0.0、2026-12-16 以前の計測プロトコル）。クリックで計測プロトコル変更履歴へ移動",
+    samplingStatusHf: (date) =>
+      `現在表示中のスナップショット（${date}）: HuggingFace Qwen/Qwen4-35B-A3B 公式推奨 Sampling 設定で計測（Thinking: T=1.0, top_p=0.95, top_k=20, min_p=0.0, presence_penalty=0.0 / Non-thinking: T=0.7, top_p=0.80, top_k=20, min_p=0.0, presence_penalty=1.5）。`,
+    samplingStatusGreedy: (date) =>
+      `現在表示中のスナップショット（${date}）: Greedy 計測（temperature=0.0・2026-12-16 以前の計測プロトコル）。`,
+    samplingStatusMixed: (date) =>
+      `現在表示中のスナップショット（${date}）: 一部系列でサンプリング条件が混在しています（詳細はスナップショットのメタデータを参照）。`
   };
 
   const I18N = I18N_JA;
@@ -378,7 +388,6 @@
 
   const ENGINE_META = {
     shelf: { colorVar: "--eng-shelf", shape: "circle", name: "shelf" },
-    shelf_mcu: { colorVar: "--eng-shelf-mcu", shape: "ring", dash: "6 3", name: I18N.shelfMcuName },
     llama_cpp: { colorVar: "--eng-llama", shape: "diamond", name: "llama.cpp" },
     radiance: { colorVar: "--eng-radiance", shape: "square", name: "Radiance" },
     strata: { colorVar: "--eng-strata", shape: "triangle", name: "Strata (Balanced)" },
@@ -391,7 +400,6 @@
 
   const KV_ACC_CHART_ENGINE_ORDER = [
     "shelf",
-    "shelf_mcu",
     "radiance",
     "yasakani",
     "llama_cpp",
@@ -479,6 +487,7 @@
     kvTieringSection: document.getElementById("kv-tiering-section"),
     multiTurnSection: document.getElementById("multi-turn-agent-section"),
     engineCompareSection: document.getElementById("engine-compare-section"),
+    samplingProtocolStatus: document.getElementById("sampling-protocol-status"),
     tooltip: document.getElementById("chart-tooltip"),
     footerMeta: document.getElementById("footer-meta")
   };
@@ -616,9 +625,6 @@
     }
     if (meta.shape === "inv-triangle") {
       return `<span class="eng-swatch shape-inv-triangle" style="border-top-color: var(${meta.colorVar});" aria-hidden="true"></span>`;
-    }
-    if (meta.shape === "ring") {
-      return `<span class="eng-swatch shape-ring" style="border-color: var(${meta.colorVar});" aria-hidden="true"></span>`;
     }
     return `<span class="eng-swatch shape-${meta.shape}" style="background: var(${meta.colorVar});" aria-hidden="true"></span>`;
   }
@@ -3835,6 +3841,11 @@
     const summaryOpenLabel = allSelected
       ? I18N.engSummaryOpen(allEngines.length)
       : I18N.engSummaryOpenFiltered(selectedEngines.length, allEngines.length);
+    const samplingMode = resolveEngineCompareSamplingMode(card);
+    const samplingBadgeLabel =
+      samplingMode === "hf_recommended" ? I18N.samplingBadgeHf : I18N.samplingBadgeGreedy;
+    const samplingBadgeTip =
+      samplingMode === "hf_recommended" ? I18N.samplingBadgeHfTip : I18N.samplingBadgeGreedyTip;
 
     return `
       <article class="profile-card engine-compare-card" data-eng-card-id="${escapeHtml(card.id)}">
@@ -3844,15 +3855,15 @@
               <span class="gpu-badge gpu-1">${escapeHtml(card.gpu_label)}</span>
               <span class="meta-pill mono">${escapeHtml(card.topology)}</span>
               <span class="meta-pill bench-pill">bench: ${escapeHtml(card.benchmark)}</span>
+              <a class="meta-pill sampling-pill" href="#sampling-protocol-notes" data-sampling-mode="${escapeHtml(samplingMode)}" title="${escapeHtml(samplingBadgeTip)}">${escapeHtml(samplingBadgeLabel)}</a>
               <span class="meta-pill">${escapeHtml(I18N.refBadge(card.reference_logits))}</span>
               ${nf ? `<a class="meta-pill noise-floor-pill" href="#bf16-noise-floor-methodology" title="${escapeHtml(nf.tooltipText)}">${escapeHtml(I18N.noiseFloorBadge(nf.bandMinShort, nf.bandMaxShort))}</a>` : ""}
             </div>
             <div class="model-line">
-              <h2 class="model-name">${escapeHtml(I18N.engCardTitle(card.model, allEngines.length, new Set(allEngines.map((e) => (e.id === "strata_gsq_rco" ? "strata" : e.id === "shelf_mcu" ? "shelf" : e.id))).size))}</h2>
+              <h2 class="model-name">${escapeHtml(I18N.engCardTitle(card.model, allEngines.length, new Set(allEngines.map((e) => (e.id === "strata_gsq_rco" ? "strata" : e.id))).size))}</h2>
               <span class="quant-meta">${escapeHtml(allEngines.map((e) => e.name).join(" / "))}</span>
             </div>
             ${allEngines.some((e) => e.id === "rad") ? `<p class="quant-meta">${escapeHtml(I18N.radThinkingNote)}</p>` : ""}
-            ${allEngines.some((e) => e.id === "shelf_mcu") ? `<p class="quant-meta">${escapeHtml(I18N.shelfMcuNote)}</p>` : ""}
           </div>
 
           <div class="card-callout">
@@ -4556,7 +4567,7 @@
     const primaryCompareId = overlayIds[0] || null;
     const primaryCompareMeta = primaryCompareId ? getSnapshotMeta(primaryCompareId) : null;
 
-    const engineOrder = ["shelf", "shelf_mcu", "radiance", "yasakani", "llama_cpp", "strata", "strata_gsq_rco", "hipfire", "tensorfold", "rad"];
+    const engineOrder = ["shelf", "radiance", "yasakani", "llama_cpp", "strata", "strata_gsq_rco", "hipfire", "tensorfold", "rad"];
     const availableEngines = [
       ...engineOrder.filter((eid) => allRows.some((r) => r.engine_id === eid)),
       ...Array.from(new Set(allRows.map((r) => r.engine_id))).filter((eid) => !engineOrder.includes(eid))
@@ -5004,6 +5015,28 @@
     if (left < margin) left = margin;
     dom.tooltip.style.left = `${left}px`;
     dom.tooltip.style.top = `${top}px`;
+  }
+
+  function resolveEngineCompareSamplingMode(card) {
+    const raw = typeof card?.sampling_mode === "string" ? card.sampling_mode.trim().toLowerCase() : "";
+    if (raw === "hf_recommended") return "hf_recommended";
+    if (raw === "mixed") return "mixed";
+    return "greedy";
+  }
+
+  function renderSamplingProtocolStatus(baseSnap) {
+    if (!dom.samplingProtocolStatus) return;
+    const ecCard = Array.isArray(baseSnap?.engine_compare) ? baseSnap.engine_compare[0] : null;
+    const mode = resolveEngineCompareSamplingMode(ecCard);
+    const snapDate = baseSnap?.date || baseSnap?.snapshot_id || "—";
+    dom.samplingProtocolStatus.dataset.samplingMode = mode;
+    if (mode === "hf_recommended") {
+      dom.samplingProtocolStatus.textContent = I18N.samplingStatusHf(snapDate);
+    } else if (mode === "mixed") {
+      dom.samplingProtocolStatus.textContent = I18N.samplingStatusMixed(snapDate);
+    } else {
+      dom.samplingProtocolStatus.textContent = I18N.samplingStatusGreedy(snapDate);
+    }
   }
 
   function renderEngineCompareSection(baseSnap, overlayIds) {
@@ -5471,6 +5504,7 @@
 
     renderKvTieringSection(baseSnap, overlayIds);
     renderMultiTurnSection(baseSnap, overlayIds);
+    renderSamplingProtocolStatus(baseSnap);
     syncMetricToggleButtons();
     updateSectionNavVisibility();
   }
@@ -6304,7 +6338,37 @@
         })
       );
 
+      const isRegisteredEngineId = (eid) =>
+        typeof eid === "string" && Object.prototype.hasOwnProperty.call(ENGINE_META, eid);
       for (const [id, data] of loaded) {
+        if (data && typeof data === "object") {
+          if (Array.isArray(data.engine_compare)) {
+            for (const card of data.engine_compare) {
+              if (card && Array.isArray(card.engines)) {
+                card.engines = card.engines.filter((e) => e && isRegisteredEngineId(e.id));
+              }
+            }
+          }
+          if (data.ar_top3_c1 && typeof data.ar_top3_c1 === "object") {
+            if (Array.isArray(data.ar_top3_c1.selected_engines)) {
+              data.ar_top3_c1.selected_engines = data.ar_top3_c1.selected_engines.filter(isRegisteredEngineId);
+            }
+            if (Array.isArray(data.ar_top3_c1.entries)) {
+              data.ar_top3_c1.entries = data.ar_top3_c1.entries
+                .filter((row) => row && isRegisteredEngineId(row.id))
+                .map((row, idx) => ({ ...row, rank: idx + 1 }));
+            }
+          }
+          for (const sec of ["kv_quant_accuracy", "ple_quant_accuracy"]) {
+            if (Array.isArray(data[sec])) {
+              for (const card of data[sec]) {
+                if (card && Array.isArray(card.rows)) {
+                  card.rows = card.rows.filter((r) => r && isRegisteredEngineId(r.engine_id));
+                }
+              }
+            }
+          }
+        }
         state.snapshotsById.set(id, data);
       }
 

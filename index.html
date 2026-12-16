@@ -143,7 +143,16 @@
 
       <section id="multi-turn-agent-section" class="dashboard-section kv-tiering-section multi-turn-agent-section" aria-label="マルチターン・エージェント負荷（12 sessions × 8 turns）" hidden></section>
 
-      <section class="dashboard-section bottom-notes-section" id="methodology-and-weights-section" aria-label="DFlash2 重み出典および BF16 ノイズフロア計測方法">
+      <section class="dashboard-section bottom-notes-section" id="methodology-and-weights-section" aria-label="サンプリング計測プロトコル変更履歴・DFlash2 重み出典・BF16 ノイズフロア計測方法">
+        <aside class="measurement-notes" id="sampling-protocol-notes" aria-labelledby="sampling-protocol-heading">
+          <h2 id="sampling-protocol-heading">計測プロトコル・サンプリング設定の変更履歴</h2>
+          <p id="sampling-protocol-status" class="sampling-status-line">表示中のスナップショットのサンプリング設定は、スナップショット内のメタデータに応じて自動判定されます（2026-12-16 以前は Greedy、2026-12-17 以降は HF 公式推奨 Sampling）。</p>
+          <ul class="methodology-list">
+            <li><strong>2026-12-17 サイクル以降（HuggingFace 公式推奨 Sampling）</strong>: 投機的デコーディングの実用性能を正確に反映するため、1× R9700 エンジン比較（Section 1・AR vs 投機）のサンプリング設定を Greedy（<code>temperature=0.0</code>）から HuggingFace <code>Qwen/Qwen4-35B-A3B</code> 公式推奨 Sampling 設定へ変更しました。Thinking Mode（同時実行スイープ・<code>enable_thinking=True</code>）: <code>temperature=1.0, top_p=0.95, top_k=20, min_p=0.0, presence_penalty=0.0, repetition_penalty=1.0</code> ／ Non-thinking Mode（長文スイープおよび RAD・<code>enable_thinking=False</code>）: <code>temperature=0.7, top_p=0.80, top_k=20, min_p=0.0, presence_penalty=1.5, repetition_penalty=1.0</code>（各エンジンの API 対応に応じて安全にマッピングし、決定論シードを固定）。</li>
+            <li><strong>2026-12-16 以前のサイクル（Greedy 計測）</strong>: <code>temperature=0.0</code> の Greedy デコードで計測しています。変更前後（2026-12-16 以前と 2026-12-17 以降）のスナップショットを並べて比較する際はサンプリング条件の違いにご注意ください。なお、全語彙 FP64 KLD / Top-1 量子化精度評価は教師強制ロジット比較のため変更ありません。</li>
+          </ul>
+        </aside>
+
         <aside class="measurement-notes" id="dflash2-weights-notes" aria-labelledby="draft-source-heading">
           <h2 id="draft-source-heading">DFlash2 の測定条件と重みの出所</h2>
           <p>shelf の R9700 1枚・2枚および TensorFold・RAD の測定には、RadixArk/Qwen4-35B-A3B-Dflash2 を使用しました（shelf は手元で EXL3-INT8 量子化、TensorFold はロード時 MLX 4-bit、RAD はロード時 Q8_0 自動量子化）。RadixArk/Qwen4-35B-A3B-Dflash2 のライセンスは Apache-2.0 です（2026 年 12 月 7 日確認）。当サイトは重みを再配布しません。利用する方は上流リポジトリから取得してください。 <a href="https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2/tree/main">上流の配布元</a></p>

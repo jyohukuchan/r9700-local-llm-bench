@@ -13,7 +13,10 @@
 すべての比較エンジン（全 9 系列・8 エンジン）に対し、OpenAI 互換 `/v1/chat/completions` ストリーミング API 経由で共通クライアント（[`repro/speed_bench.py`](./speed_bench.py)）から同一プロトコルを実行します。
 
 - **同時実行スイープ（`concurrency_sweep`）**: `c = 1, 2, 4, 8, 16`
-  - **入出力長**: `pp2048 -> tg1024`（入力約 2,048 トークン、最大出力 1,024 トークン、`temperature = 0.0`）
+  - **入出力長・サンプリング設定**: `pp2048 -> tg1024`（入力約 2,048 トークン、最大出力 1,024 トークン）。2026-12-17 サイクルより、投機的デコーディングの実用性能を正確に反映するため HuggingFace `Qwen/Qwen4-35B-A3B` 公式推奨 Sampling 設定を採用しています（2026-12-16 以前は Greedy `temperature = 0.0`）。
+    - Thinking Mode（`enable_thinking=True`）: `temperature=1.0`, `top_p=0.95`, `top_k=20`, `min_p=0.0`, `presence_penalty=0.0`, `repetition_penalty=1.0`（決定論シード固定）
+    - Non-thinking Mode（`ctx_sweep` および RAD・`enable_thinking=False`）: `temperature=0.7`, `top_p=0.80`, `top_k=20`, `min_p=0.0`, `presence_penalty=1.5`, `repetition_penalty=1.0`（決定論シード固定）
+    - API 互換マッピング: `shelf` は厳格ホワイトリストのため `repetition_penalty` を省略、`hipfire` は `repeat_penalty=1.0` を送出、`tensorfold`（HIP Qwen4 は `presence_penalty != 0` 非対応）と `yasakani` は未対応ペナルティを省略、`rad` は `presence_penalty` 適用を活かすため `repetition_penalty` を省略します。
   - **Option B の思考上限**　RAD 以外では `reasoning_effort = "high"` を指定し、1,024 トークンのうち最大 512 トークンを思考に割り当てます。
     - `shelf`　`reasoning_budget_tokens: 512`、`reasoning_close_mode: "hard"`、`answer_reserve_tokens: 512`、`presence_penalty: 0.0`
     - `llama.cpp` / `radiance` / `strata_balanced` / `strata_gsq_rco`: `reasoning_budget_tokens: 512`
@@ -27,7 +30,7 @@
   - **`shelf` 単一サーバー統合起動**: 実サービング条件への一致と計測安定性のため、`c = 1..16` および長文 `ctx_sweep` を単一サーバー起動（`--max-concurrent-requests 16 --prefill-chunk 2048 --max-num-batched-tokens 2048 --kv-cache-dtype rotg4:k4v4 --mtp --mtp-drafts 2`）で一括計測します。
   - **投機有り `c=1` 上位 3 エンジンの非投機 (AR) 追加計測**: 全 9 系列の投機有効計測完了後、投機有り `c=1` デコード速度の上位 3 エンジンを自動選定し、同一条件（`pp2048 -> tg1024`）で投機を無効化した AR ベースラインを追加計測して別グラフに表示します。
 - **長文コンテキストスイープ（`ctx_sweep`）**: `2Ki (2048)` / `16Ki (16384)` / `128Ki (131072)`、`c = 1`
-  - **出力長・思考設定**: `tg = 128`、`chat_template_kwargs: {"enable_thinking": false}`（`reasoning_effort` 非付与）で純粋なプリフィル・長文デコードスケーリングを計測します。
+  - **出力長・思考設定**: `tg = 128`、`chat_template_kwargs: {"enable_thinking": false}`（`reasoning_effort` 非付与）、Non-thinking Mode 公式推奨 Sampling（`temperature=0.7, top_p=0.80, top_k=20, min_p=0.0, presence_penalty=1.5, repetition_penalty=1.0`、未対応エンジンは安全に省略）で純粋なプリフィル・長文デコードスケーリングを計測します。
   - **反復回数**: `2Ki`・`16Ki` 各 2 回、`128Ki` 1 回。
 
 ### 1.2 量子化精度評価（全語彙 FP64 KLD & Top-1・PPL 完全除外）
@@ -304,7 +307,7 @@ ROCR_VISIBLE_DEVICES="$R9700_DEVICE" HSA_ENABLE_SDMA=0 \
   TENSORFOLD_MEMORY_RESERVE_GIB=0.5 \
   "$TENSORFOLD_SRC/zig-out/native-hip/bin/tensorfold-native" serve "$TENSORFOLD_MODEL_DIR" \
   --host 127.0.0.1 --port 18198 --name qwen4-35b-a3b --device 0 \
-  --context 3456 --parallel 16 --temperature 0 --prompt-cache-gib 0 --checkpoint-slots 0 \
+  --context 3456 --parallel 16 --prompt-cache-gib 0 --checkpoint-slots 0 \
   --no-update-check --drafter "$DRAFT_QWEN4_DF2"
 ```
 
