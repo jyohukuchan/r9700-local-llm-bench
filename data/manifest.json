@@ -1,7 +1,7 @@
 {
   "data_mode": "measured",
-  "default_snapshot_id": "2026-12-15_6c6949d7",
-  "notice": "2026-12-15 · shelf 6c6949d7 · 公開カード全 10 件 · R9700 推奨 TP 全 4 構成 · Option B pp2048→tg1024",
+  "default_snapshot_id": "2026-12-17_f18148e0",
+  "notice": "2026-12-17 · shelf f18148e0 · 公開カード全 10 件 · R9700 推奨 TP 全 4 構成 · Option B pp2048→tg1024",
   "project": "shelf",
   "schema_version": "1.1",
   "title": "R9700 Local LLM Benchmark",
@@ -20,52 +20,42 @@
   ],
   "snapshots": [
     {
-      "commit": "6c6949d7",
-      "date": "2026-12-15",
-      "file": "data/snapshots/2026-12-15_6c6949d7.json",
-      "id": "2026-12-15_6c6949d7",
-      "label": "Latest (2026-12-15)",
-      "note": "1× R9700・9 系列の日次実測。その他の構成は直近の実測値を継承。",
+      "commit": "f18148e0",
+      "date": "2026-12-17",
+      "file": "data/snapshots/2026-12-17_f18148e0.json",
+      "id": "2026-12-17_f18148e0",
+      "label": "Latest (2026-12-17)",
+      "note": "1× R9700・9 系列の日次実測および KV 階層化・マルチターン実測。その他の構成は直近の実測値を継承。",
       "role": "latest",
       "short_label": "Latest"
     },
     {
-      "commit": "3875044d",
-      "date": "2026-12-14",
-      "file": "data/snapshots/2026-12-14_3875044d.json",
-      "id": "2026-12-14_3875044d",
-      "label": "1日前 (2026-12-14)",
-      "note": "1× R9700・9 系列の日次実測および KV 階層化・マルチターン実測。その他の構成は直近の実測値を継承。",
+      "commit": "6c6949d7",
+      "date": "2026-12-15",
+      "file": "data/snapshots/2026-12-15_6c6949d7.json",
+      "id": "2026-12-15_6c6949d7",
+      "label": "2日前 (2026-12-15)",
+      "note": "1× R9700・9 系列の日次実測。その他の構成は直近の実測値を継承。",
       "role": "history",
-      "short_label": "1日前"
+      "short_label": "2日前"
     },
     {
       "commit": "87def929",
       "date": "2026-12-13",
       "file": "data/snapshots/2026-12-13_87def929.json",
       "id": "2026-12-13_87def929",
-      "label": "2日前 (2026-12-13)",
+      "label": "4日前 (2026-12-13)",
       "note": "2026-12-13 の測定結果（1× / 2× / 4× R9700 推奨 TP 全 4 構成を shelf 87def929 で再実測 [案B pp2048→tg1024・長文 tg128・<10 tps/user 打切基準適用]）",
       "role": "history",
-      "short_label": "2日前"
+      "short_label": "4日前"
     },
     {
       "commit": "423ae990",
       "date": "2026-12-11",
       "file": "data/snapshots/2026-12-11_423ae990.json",
       "id": "2026-12-11_423ae990",
-      "label": "4日前 (2026-12-11)",
+      "label": "6日前 (2026-12-11)",
       "note": "1× R9700・7 系列の日次実測。その他の構成は直近の実測値を継承。",
-      "role": "history",
-      "short_label": "4日前"
-    },
-    {
-      "commit": "694d3b62",
-      "date": "2026-12-09",
-      "file": "data/snapshots/2026-12-09_694d3b62.json",
-      "id": "2026-12-09_694d3b62",
-      "label": "6日前 (2026-12-09)",
-      "note": "2026-12-09 の測定結果（2× / 4× R9700 大型モデル5構成を shelf 1f99e15f で再実測 [pp512→tg256・<10 tok/s/user 打切基準適用・Hy4 Engram 100%常駐]／1× R9700 他エンジン比較7系列を shelf 694d3b62 および各エンジン最新ビルドで再実測 [Option B pp2048→tg1024・think≤512 + code≥512・<10 tps/user 打切]／1× R9700 のスループット・KV/マルチターンは ed01e320 引き継ぎ）",
       "role": "history",
       "short_label": "6日前"
     }

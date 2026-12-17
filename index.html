@@ -149,6 +149,7 @@
           <p id="sampling-protocol-status" class="sampling-status-line">表示中のスナップショットのサンプリング設定は、スナップショット内のメタデータに応じて自動判定されます（2026-12-16 以前は Greedy、2026-12-17 以降は HF 公式推奨 Sampling）。</p>
           <ul class="methodology-list">
             <li><strong>2026-12-17 サイクル以降（HuggingFace 公式推奨 Sampling）</strong>: 投機的デコーディングの実用性能を正確に反映するため、1× R9700 エンジン比較（Section 1・AR vs 投機）のサンプリング設定を Greedy（<code>temperature=0.0</code>）から HuggingFace <code>Qwen/Qwen4-35B-A3B</code> 公式推奨 Sampling 設定へ変更しました。Thinking Mode（同時実行スイープ・<code>enable_thinking=True</code>）: <code>temperature=1.0, top_p=0.95, top_k=20, min_p=0.0, presence_penalty=0.0, repetition_penalty=1.0</code> ／ Non-thinking Mode（長文スイープおよび RAD・<code>enable_thinking=False</code>）: <code>temperature=0.7, top_p=0.80, top_k=20, min_p=0.0, presence_penalty=1.5, repetition_penalty=1.0</code>（各エンジンの API 対応に応じて安全にマッピングし、決定論シードを固定）。</li>
+            <li><strong>2026-12-17 サイクルの <code>llama.cpp</code> リビジョン一時固定</strong>: 上流 <code>451ada150</code> で長文および複数スロット実行時の性能回帰（試行間乖離）が確認されたため、2026-12-17 スナップショットの <code>llama.cpp</code> 系列は直前の正常リビジョン <code>e0c489147</code> に一時固定して計測しています。</li>
             <li><strong>2026-12-16 以前のサイクル（Greedy 計測）</strong>: <code>temperature=0.0</code> の Greedy デコードで計測しています。変更前後（2026-12-16 以前と 2026-12-17 以降）のスナップショットを並べて比較する際はサンプリング条件の違いにご注意ください。なお、全語彙 FP64 KLD / Top-1 量子化精度評価は教師強制ロジット比較のため変更ありません。</li>
           </ul>
         </aside>
