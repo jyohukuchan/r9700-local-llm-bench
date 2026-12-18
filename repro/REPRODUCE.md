@@ -27,7 +27,7 @@
   - **コード出力検証ゲート**: ストリーミングチャンクを `reasoning_content`（またはインライン `<think>...</think>`）と `content` に分離集計し、本文に実コード構文が含まれることを自動検証します。
   - **反復回数**: `c = 1, 2` は各 2 回、`c = 4, 8, 16` は各 1 回の中央値。
   - **共通早期打ち切り規則（`< 10.0 tok/s/user`）**: 同時実行数 `c` を昇順に計測し、`user_decode_tps < 10.0` を下回った時点で上位の同時実行数（例: `c = 8, 16`）をスキップ（`skipped_low_user_tps: true`）します（[`repro/cutoff.py`](./cutoff.py)）。
-  - **`shelf` 単一サーバー統合起動**: 実サービング条件への一致と計測安定性のため、`c = 1..16` および長文 `ctx_sweep` を単一サーバー起動（`--max-concurrent-requests 16 --prefill-chunk 2048 --max-num-batched-tokens 2048 --kv-cache-dtype rotg4:k4v4 --mtp --mtp-drafts 2`）で一括計測します。
+  - **`shelf` 単一サーバー統合起動**: 実サービング条件への一致と計測安定性のため、`c = 1..16` および長文 `ctx_sweep` を単一サーバー標準起動（`--max-concurrent-requests 16 --prefill-chunk 2048 --max-num-batched-tokens 2048 --kv-cache-dtype rotg4:k4v4`。内蔵 MTP・ドラフト幅は `shelf-server` 既定に委譲）で一括計測します。
   - **投機有り `c=1` 上位 3 エンジンの非投機 (AR) 追加計測**: 全 9 系列の投機有効計測完了後、投機有り `c=1` デコード速度の上位 3 エンジンを自動選定し、同一条件（`pp2048 -> tg1024`）で投機を無効化した AR ベースラインを追加計測して別グラフに表示します。
 - **長文コンテキストスイープ（`ctx_sweep`）**: `2Ki (2048)` / `16Ki (16384)` / `128Ki (131072)`、`c = 1`
   - **出力長・思考設定**: `tg = 128`、`chat_template_kwargs: {"enable_thinking": false}`（`reasoning_effort` 非付与）、Non-thinking Mode 公式推奨 Sampling（`temperature=0.7, top_p=0.80, top_k=20, min_p=0.0, presence_penalty=1.5, repetition_penalty=1.0`、未対応エンジンは安全に省略）で純粋なプリフィル・長文デコードスケーリングを計測します。
@@ -104,15 +104,15 @@ PYTHONPATH=. python3 -m repro.run_bench kld \
 
 | 系列 ID | 公開リポジトリ | コミット SHA | 公開モデル（HuggingFace） | 同梱設定 / パッチ / Logits ツール |
 | --- | --- | --- | --- | --- |
-| `shelf` | `https://github.com/kusuriya-labs/shelf` | `dc6701402` | `kusuriya-labs/Qwen4-35B-A3B-EXL3-INT8` (`--revision 4bpw`: `050b7b1e9d59` + `--revision ple-ngram4`: `1aa74eeb07a6`; `ple-ngram6` / `ple-ngram8` も選択可) | パッチなし / 標準 `shelf-bench quality --dump-prefill` |
+| `shelf` | `https://github.com/kusuriya-labs/shelf` | `139f73e2b` | `kusuriya-labs/Qwen4-35B-A3B-EXL3-INT8` (`--revision 4bpw`: `050b7b1e9d59` + `--revision ple-ngram4`: `1aa74eeb07a6`; `ple-ngram6` / `ple-ngram8` も選択可) | パッチなし / 標準 `shelf-bench quality --dump-prefill` |
 | `llama.cpp` | `https://github.com/ggml-org/llama.cpp` | `ce045362e` | `unsloth/Qwen4-35B-A3B-GGUF` (`85a51187d937`) | [`tools/llama_dump_logits.cpp`](./tools/llama_dump_logits.cpp) |
 | `radiance` | `https://codeberg.org/StillDeadcode/radiance` | `666dc2024` | `davetha/Qwen4-35B-A3B-Radiance-IQ4R-V4` (`f661a8896662`) | [`configs/radiance_bench.yaml`](./configs/radiance_bench.yaml), [`configs/radiance_kld.yaml`](./configs/radiance_kld.yaml), [`tools/radiance_kld_convert.py`](./tools/radiance_kld_convert.py) |
 | `strata_balanced` | `https://github.com/Niko1221/Strata` | `4f07a6b18` | `strata-engine/Qwen4-35B-A3B-Strata` (`e41f36377985`) | [`configs/strata_q4lite_bench.json`](./configs/strata_q4lite_bench.json), [`configs/strata_q4lite_component.json`](./configs/strata_q4lite_component.json), [`tools/strata_q4lite_dump_logits.cpp`](./tools/strata_q4lite_dump_logits.cpp) |
-| `strata_gsq_rco` | `https://github.com/Niko1221/Strata` | `4f07a6b18` | `ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF` (`e16ce2d2a5dd`) + ローカル変換 3 ステップ | [`patches/strata_q4lite_iq2s_and_spec_logits.patch`](./patches/strata_q4lite_iq2s_and_spec_logits.patch), [`configs/strata_gsq_rco_bench.json`](./configs/strata_gsq_rco_bench.json) |
-| `yasakani` | `https://github.com/yasakani-dev/yasakani` | `bd3bec0e9` | `yasakani-dev/Qwen4-35B-A3B-YASAKANI` (`20fc66ac7e7f`) | [`tools/yasakani_dump_logits.py`](./tools/yasakani_dump_logits.py) |
-| `hipfire` | `https://github.com/warpfront/hipfire` (`beta`) | `00406f082` | `hipfire-models/qwen4-35b-a3b` (`93a9708c2e11`) または公式量子化コマンドでローカル生成 | [`tools/hipfire_qwen4_dump_logits.rs`](./tools/hipfire_qwen4_dump_logits.rs) |
-| `tensorfold` | `https://github.com/ashhart/TensorFold` | `53e8b5149` | `TensorFold/Qwen4-35B-A3B-TFQ-4.05` (`00db803b63c0`) + `RadixArk/Qwen4-35B-A3B-Dflash2` (Apache-2.0) | [`tools/tensorfold_hip_dump_logits.zig`](./tools/tensorfold_hip_dump_logits.zig) |
-| `rad` | `https://github.com/metaspartan/RAD` | `e1ae05f22` | `kusuriya-labs/Qwen4-35B-A3B-EXL3-INT8` (`--revision 4bpw` + `--revision ple-ngram4`, `shelf` と同一重み) | [`tools/rad_qwen4_dump_logits.rs`](./tools/rad_qwen4_dump_logits.rs) |
+| `strata_gsq_rco` | `https://github.com/Niko1221/Strata` | `eb6613fa6` | `ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF` (`e16ce2d2a5dd`) + ローカル変換 3 ステップ | [`patches/strata_q4lite_iq2s_and_spec_logits.patch`](./patches/strata_q4lite_iq2s_and_spec_logits.patch), [`configs/strata_gsq_rco_bench.json`](./configs/strata_gsq_rco_bench.json) |
+| `yasakani` | `https://github.com/yasakani-dev/yasakani` | `f599f2b14` | `yasakani-dev/Qwen4-35B-A3B-YASAKANI` (`20fc66ac7e7f`) | [`tools/yasakani_dump_logits.py`](./tools/yasakani_dump_logits.py) |
+| `hipfire` | `https://github.com/warpfront/hipfire` (`beta`) | `99dcfee78` | `hipfire-models/qwen4-35b-a3b` (`93a9708c2e11`) または公式量子化コマンドでローカル生成 | [`tools/hipfire_qwen4_dump_logits.rs`](./tools/hipfire_qwen4_dump_logits.rs) |
+| `tensorfold` | `https://github.com/ashhart/TensorFold` | `9afb95819` | `TensorFold/Qwen4-35B-A3B-TFQ-4.05` (`00db803b63c0`) + `RadixArk/Qwen4-35B-A3B-Dflash2` (Apache-2.0) | [`tools/tensorfold_hip_dump_logits.zig`](./tools/tensorfold_hip_dump_logits.zig) |
+| `rad` | `https://github.com/metaspartan/RAD` | `d2cbc6e74` | `kusuriya-labs/Qwen4-35B-A3B-EXL3-INT8` (`--revision 4bpw` + `--revision ple-ngram4`, `shelf` と同一重み) | [`tools/rad_qwen4_dump_logits.rs`](./tools/rad_qwen4_dump_logits.rs) |
 
 ### 4.1 `shelf`
 `kusuriya-labs/Qwen4-35B-A3B-EXL3-INT8` から `--revision 4bpw`（本体 3 シャード, 18.23 GiB）と `--revision ple-ngram4`（`ngram_manifest.json` + `table_0000..0015.safetensors`, 10.10 GiB; `ple-ngram6` / `ple-ngram8` も選択可）を同一 `$MODEL_DIR` へ配置します。
@@ -131,7 +131,7 @@ ROCR_VISIBLE_DEVICES="$R9700_DEVICE" HSA_ENABLE_SDMA=0 LD_LIBRARY_PATH="$SHELF_B
   python3 "$SHELF_BUILD/shelf-server" --model-dir "$MODEL_DIR" --compute "$SHELF_BUILD/shelf-compute" \
   --model qwen4-35b-a3b --host 127.0.0.1 --port 18195 --device 0 \
   --max-concurrent-requests 16 --max-seq-len 131072 --max-num-batched-tokens 2048 --prefill-chunk 2048 \
-  --prefix-cache 0 --kv-cache-dtype rotg4:k4v4 --mtp --mtp-drafts 2
+  --prefix-cache 0 --kv-cache-dtype rotg4:k4v4
 # 別端末で実行:
 PYTHONPATH=. python3 -m repro.run_bench speed --engine shelf --base-url http://127.0.0.1:18195 \
   --concurrency 1,2,4,8,16 --contexts 2048,16384,131072 --max-concurrency 16 --out "$WORKDIR/shelf_speed.json"
@@ -397,13 +397,15 @@ ROCR_VISIBLE_DEVICES="$R9700_DEVICE" HSA_ENABLE_SDMA=0   python3 repro/measure_b
 
 ## 6. Section 2（構成別スループット: R9700 1× / 2× / 4×）の再現
 
-公開する 4 構成は、Qwen4-35B-A3B（1 枚、2 枚で TP=2）、Qwen3.8-Flash-Next（4 枚で TP=4）、Hy4-Flash（4 枚で TP=4）です。いずれも EP=1 です。
+公開する 6 構成は、Qwen4-35B-A3B（1 枚、2 枚で TP=2）、Mistral 5 Nano / NemoChonk-Nano-95B-A7B-Preview（2 枚で TP=2 DCP、EXL3-INT8 3.25bpw および Native MXFP4+BF16）、Qwen3.8-Flash-Next（4 枚で TP=4）、Hy4-Flash（4 枚で TP=4）です。いずれも EP=1 です。
 
 ### 6.1 公開モデル対応表（HuggingFace）
 | 環境変数 | HuggingFace リポジトリ |
 | --- | --- |
 | `$MODEL_QWEN4_35B` | `kusuriya-labs/Qwen4-35B-A3B-EXL3-INT8` (`--revision 4bpw` + `--revision ple-ngram4`、同一ディレクトリへ配置; `ple-ngram6` / `ple-ngram8` も選択可) |
 | `$DRAFT_QWEN4_DF2` | `RadixArk/Qwen4-35B-A3B-Dflash2` のライセンスは `Apache-2.0` です（2026 年 12 月 7 日確認）。重みは配布元から取得し、必要に応じて手元で量子化してください。 |
+| `$MODEL_MISTRAL5_NANO_EXL3` | `kusuriya-labs/NemoChonk-Nano-95B-A7B-Preview-EXL3-INT8` (`--revision 3.25bpw`、帰属表記: `2026 - Mistral`、Mistral 5 Ecosystem Open-Weight License) |
+| `$MODEL_MISTRAL5_NANO_MXFP4` | `mistralai/NemoChonk-Nano-95B-A7B-Preview` (公式 MXFP4+BF16 重み、帰属表記: `2026 - Mistral`、Mistral 5 Ecosystem Open-Weight License) |
 | `$MODEL_QWEN38_FLASH_NEXT` | `kusuriya-labs/Qwen3.8-Flash-Next-EXL3-INT8` (`--revision 4bpw` + `--revision ple-ngram4`；4× R9700 では TP=4, EP=1 永続 Megakernel 構成を評価) |
 | `$MODEL_HY4_FLASH` / `$ENGRAM_HY4` | `kusuriya-labs/Hy4-flash-EXL3-INT8` (`--revision 4bpw` / `--revision engram-ngram4`、別 `--engram-dir`) |
 | `$DFLY2_HY4` | `kusuriya-labs/Hy4-flash-EXL3-INT8` (`--revision dfly-4bpw`、別 `--dfly-dir`) |
@@ -420,7 +422,7 @@ python3 "$SHELF_SRC/tools/hy4_flash/placement.py" \
 ```
 
 ### 6.3 `--serve-stdio` JSONL プロトコルおよび OpenAI 互換での再現
-- `shelf-compute --serve-stdio` は標準入力から 1 行 1 JSON の要求（例: `{"id": 1, "prompt_tokens": [...], "max_tokens": 512, "temperature": 0.0}`）を受け取り、ストリーミング結果を標準出力へ返します。
+- `shelf-compute --serve-stdio`（および `shelf-compute mistral5 serve`）は標準入力から 1 行 1 JSON の要求を受け取り、ストリーミング結果を標準出力へ返します。Mistral 5 Nano の `shelf-compute mistral5 serve` は既定で内蔵 MTP（K=3 + Unified Dyn-K）・DCP・FP8 KV+DSA を有効化します（AR 比較時のみ `--mtp-drafts 0` を付与、`c=1` 専用）。
 - HTTP 経由で簡便に再現したい場合は、同一フラグを `shelf-server --compute ./build/shelf-compute ...` に渡して OpenAI 互換サーバーを起動し、`PYTHONPATH=. python3 -m repro.run_bench speed --engine shelf --base-url ...` で計測できます。
 
 ---
@@ -437,7 +439,7 @@ python3 "$SHELF_SRC/tools/hy4_flash/placement.py" \
 同期 I/O を使う環境では、リングを作成せずに同期読み書きを実行できる `kv-tier` ライブラリが必要です。
 
 - **Section 3（KV 階層化: `shelf-bench kv-tier`）**: 共通プリフィックス `16Ki` / `128Ki` + 新規 128 トークンに対し、Cold（再計算）・L1 VRAM・L2 RAM・L3 NVMe SSD の TTFT・実効 Prefill・復元帯域・出力パリティを比較。
-- **Section 4（マルチターン・エージェント負荷: `shelf-bench multi-turn`）**: `12 sessions × 8 turns`、セッションごとの初期プリフィックス `16Ki`、各ターン入力 128 / 生成 128 トークン、同時実行 `c = 4`、`--prefix-cache-policy geometric`、L1 チェックポイント 4 枠、L2 = 2048 MiB、L3 = 8192 MiB の 4 モード（`cache_off`, `l1_only`, `l1_l2_ram`, `l1_l2_l3_ssd`）で比較。`shelf-bench multi-turn --help` が `--mtp` に対応しているビルドでは自動的に `--mtp --mtp-drafts 2` を付与し、未対応ビルドでは従来 AR へ自動フォールバックします。
+- **Section 4（マルチターン・エージェント負荷: `shelf-bench multi-turn`）**: `12 sessions × 8 turns`、セッションごとの初期プリフィックス `16Ki`、各ターン入力 128 / 生成 128 トークン、同時実行 `c = 4`、`--prefix-cache-policy geometric`、L1 チェックポイント 4 枠、L2 = 2048 MiB、L3 = 8192 MiB の 4 モード（`cache_off`, `l1_only`, `l1_l2_ram`, `l1_l2_l3_ssd`）で比較。`shelf-bench multi-turn --help` が `--mtp` に対応しているビルドでは自動的に `--mtp`（ドラフト幅はモデル既定）を付与し、未対応ビルドでは従来 AR へ自動フォールバックします。
 
 ```bash
 # Section 3: KV キャッシュ階層化

@@ -285,7 +285,7 @@
     arTop3TtSpeedup: "投機倍率:",
     arTop3TtPrefill: "Prefill (Spec / AR):",
     arTop3TtSkipReason: "スキップ理由:",
-    mtaMtpBadge: (k) => `MTP K=${k}`,
+    mtaMtpBadge: (k) => (k ? `MTP K=${k}` : "MTP"),
     mtaArBadge: "非投機 (AR)",
     mtaThMeanAccept: "平均受理",
     mtaTtMeanAccept: (val) => `平均受理: ${val} tok/step`,
@@ -983,6 +983,8 @@
   const RECOMMENDED_PROFILE_ORDER = [
     "r9700x1-qwen4-35b",
     "r9700x2-tp2-qwen4-35b",
+    "r9700x2-tp2-mistral5-nano-exl3",
+    "r9700x2-tp2-mistral5-nano-mxfp4",
     "r9700x4-tp4-qwen38-flash-next",
     "r9700x4-tp4-ep1-hy4-flash",
   ];
@@ -2345,7 +2347,7 @@
     const overflowStr = formatNum(wl.overflow_ratio || 3.0, 1);
 
     const mtpBadgeHtml = card.mtp_enabled
-      ? `<span class="meta-pill mono mta-mtp-pill">${escapeHtml(I18N.mtaMtpBadge(card.mtp_drafts || 2))}</span>`
+      ? `<span class="meta-pill mono mta-mtp-pill">${escapeHtml(I18N.mtaMtpBadge(card.mtp_drafts || 0))}</span>`
       : card.speculative_mode
       ? `<span class="meta-pill mono">${escapeHtml(I18N.mtaArBadge)}</span>`
       : "";
