@@ -236,8 +236,9 @@
     engSummaryOpenFiltered: (sel, tot) => `エンジン別サマリー表を折りたたむ（${sel} / ${tot}系列）`,
     ttPrefillBadge: (ctx) => `Prefill · ${ctx}`,
     ttPrefillAllCtxTitle: "コンテキスト長別 Prefill (tok/s)",
+    archiveLabel: "基準日を切り替える",
     snapshotRuleNote:
-      "最新測定日を基準に 1・2・4・6 日前を各 1 件のみ表示（同日に複数測定がある場合は最新 1 件を代表採用）",
+      "選択した測定日を基準に 1・2・4・6 日前を各 1 件のみ表示（同日に複数測定がある場合は最新 1 件を代表採用）",
     engSpeedKldTitle: "c=1 Decode 速度 対 KLD vs 公式 BF16（高速・高精度パレート散布図）",
     engSpeedKldSub: (n, chain) =>
       `右下ほど高速（c=1 Decode 大）かつ高精度（KLD 小）。点線は非劣解 ${n} 系列（${chain}）を結ぶパレートフロンティアです。`,
@@ -985,12 +986,14 @@
     "r9700x2-tp2-qwen4-35b",
     "r9700x2-tp2-mistral5-nano-exl3",
     "r9700x2-tp2-mistral5-nano-mxfp4",
+    "r9700x2-layer-mistral5-nano-llama-cpp",
     "r9700x4-tp4-qwen38-flash-next",
-    "r9700x4-tp4-ep1-hy4-flash",
   ];
   function getActiveProfiles(snap) {
     const raw = Array.isArray(snap?.profiles) ? snap.profiles : [];
-    return RECOMMENDED_PROFILE_ORDER.map((id) =>
+    const order = (snap?.date || "") <= "2026-12-19"
+      ? [...RECOMMENDED_PROFILE_ORDER, "r9700x4-tp4-ep1-hy4-flash"] : RECOMMENDED_PROFILE_ORDER;
+    return order.map((id) =>
       raw.find((p) => p?.id === id && (p.public === undefined || p.public === true))
     ).filter(Boolean);
   }
@@ -1089,6 +1092,15 @@
 
     parts.push(`<div class="snapshot-rule-note" data-snapshot-rule-note="true">${escapeHtml(I18N.snapshotRuleNote)}</div>`);
 
+    if (manifest.snapshots.some((s) => s.date > "2026-12-19")) {
+      const links = manifest.snapshots.filter((s) => s.id !== state.baseSnapshotId &&
+        (s.date <= "2026-12-19" || s.id === manifest.default_snapshot_id))
+        .sort((a, b) => b.date.localeCompare(a.date));
+      if (links.length) {
+        parts.push(`<div class="snapshot-rule-note">${escapeHtml(I18N.archiveLabel)} ${links.map((s) =>
+          `<a href="?snapshot=${encodeURIComponent(s.id)}">${escapeHtml(s.date)}</a>`).join(" · ")}</div>`);
+      }
+    }
     dom.snapshotSelector.innerHTML = parts.join("");
   }
 
@@ -6314,7 +6326,10 @@
       }
       const manifest = await manifestResp.json();
       state.manifest = manifest;
-      state.baseSnapshotId = manifest.default_snapshot_id || manifest.snapshots[0]?.id;
+      if (Array.isArray(manifest.archive)) manifest.snapshots.push(...manifest.archive);
+      const requested = window.location?.search && new URLSearchParams(window.location.search).get("snapshot");
+      state.baseSnapshotId = manifest.snapshots.find((s) => s.id === requested)?.id
+        || manifest.default_snapshot_id || manifest.snapshots[0]?.id;
 
       const { orderedHistoryIds } = resolveCompareSlots();
       const activeIds = new Set([state.baseSnapshotId, ...orderedHistoryIds].filter(Boolean));

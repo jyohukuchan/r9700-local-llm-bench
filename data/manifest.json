@@ -1,7 +1,7 @@
 {
   "data_mode": "measured",
-  "default_snapshot_id": "2026-12-19_139f73e2",
-  "notice": "2026-12-19 · shelf 139f73e2 · 公開カード全 12 件 · R9700 推奨 TP 全 6 構成 · Option B pp2048→tg1024",
+  "default_snapshot_id": "2026-12-20_c4d04e82",
+  "notice": "2026-12-20 · shelf c4d04e82 · 公開カード全 11 件 · R9700 推奨 TP 全 5 構成 · Option B pp2048→tg1024",
   "project": "shelf",
   "schema_version": "1.1",
   "title": "R9700 Local LLM Benchmark",
@@ -20,54 +20,127 @@
   ],
   "snapshots": [
     {
+      "commit": "c4d04e82",
+      "date": "2026-12-20",
+      "file": "data/snapshots/2026-12-20_c4d04e82.json",
+      "id": "2026-12-20_c4d04e82",
+      "label": "Latest (2026-12-20)",
+      "note": "1× R9700・9 系列の日次実測および KV 階層化・マルチターン実測。その他の構成は直近の実測値を継承。",
+      "role": "latest",
+      "short_label": "Latest"
+    },
+    {
       "commit": "139f73e2",
       "date": "2026-12-19",
       "file": "data/snapshots/2026-12-19_139f73e2.json",
       "id": "2026-12-19_139f73e2",
-      "label": "Latest (2026-12-19)",
+      "label": "1日前 (2026-12-19)",
       "note": "2026-12-19 · shelf 139f73e2 · Mistral 5 Nano を含む TP 全 6 構成、KV 階層化、マルチターンを実測。1× R9700 の 9 系列中、hipfire（hipcc 7.17 で AR 動作）を含む 6 系列は当日実測。Radiance 2.10.0 は IQ4R-V4 起動不具合のため 12 月 17 日、Strata Balanced は統合版への変換、llama.cpp は c=1 の試行間のばらつきのため、それぞれ 12 月 18 日の結果を掲載。",
-      "role": "latest",
-      "short_label": "Latest"
+      "role": "history",
+      "short_label": "1日前"
     },
     {
       "commit": "dc670140",
       "date": "2026-12-18",
       "file": "data/snapshots/2026-12-18_dc670140.json",
       "id": "2026-12-18_dc670140",
-      "label": "1日前 (2026-12-18)",
+      "label": "2日前 (2026-12-18)",
       "note": "2026-12-18 の測定結果（1× R9700・9 系列の日次実測 [shelf dc670140]／radiance 2.10.0 [666dc2024] は 2.10.1 moe_gemm_q_gated IQ4R-V4 起動回帰のため 2026-12-17 実測値引き継ぎ／rad は v0.91.0 Cargo.lock 不整合のため前回 e1ae05f22 で実測／その他の構成は直近の実測値を継承）",
       "role": "history",
-      "short_label": "1日前"
+      "short_label": "2日前"
     },
+    {
+      "commit": "3875044d",
+      "date": "2026-12-14",
+      "file": "data/snapshots/2026-12-14_3875044d.json",
+      "id": "2026-12-14_3875044d",
+      "label": "6日前 (2026-12-14)",
+      "note": "1× R9700・9 系列の日次実測および KV 階層化・マルチターン実測。その他の構成は直近の実測値を継承。",
+      "role": "history",
+      "short_label": "6日前"
+    }
+  ],
+  "archive": [
     {
       "commit": "f18148e0",
       "date": "2026-12-17",
       "file": "data/snapshots/2026-12-17_f18148e0.json",
       "id": "2026-12-17_f18148e0",
-      "label": "2日前 (2026-12-17)",
-      "note": "1× R9700・9 系列の日次実測および KV 階層化・マルチターン実測。その他の構成は直近の実測値を継承。",
+      "label": "2026-12-17",
       "role": "history",
-      "short_label": "2日前"
+      "short_label": "2026-12-17"
     },
     {
       "commit": "6c6949d7",
       "date": "2026-12-15",
       "file": "data/snapshots/2026-12-15_6c6949d7.json",
       "id": "2026-12-15_6c6949d7",
-      "label": "4日前 (2026-12-15)",
-      "note": "1× R9700・9 系列の日次実測。その他の構成は直近の実測値を継承。",
+      "label": "2026-12-15",
       "role": "history",
-      "short_label": "4日前"
+      "short_label": "2026-12-15"
     },
     {
       "commit": "87def929",
       "date": "2026-12-13",
       "file": "data/snapshots/2026-12-13_87def929.json",
       "id": "2026-12-13_87def929",
-      "label": "6日前 (2026-12-13)",
-      "note": "2026-12-13 の測定結果（1× / 2× / 4× R9700 推奨 TP 全 4 構成を shelf 87def929 で再実測 [案B pp2048→tg1024・長文 tg128・<10 tps/user 打切基準適用]）",
+      "label": "2026-12-13",
       "role": "history",
-      "short_label": "6日前"
+      "short_label": "2026-12-13"
+    },
+    {
+      "commit": "71c3d088",
+      "date": "2026-12-12",
+      "file": "data/snapshots/2026-12-12_71c3d088.json",
+      "id": "2026-12-12_71c3d088",
+      "label": "2026-12-12",
+      "role": "history",
+      "short_label": "2026-12-12"
+    },
+    {
+      "commit": "423ae990",
+      "date": "2026-12-11",
+      "file": "data/snapshots/2026-12-11_423ae990.json",
+      "id": "2026-12-11_423ae990",
+      "label": "2026-12-11",
+      "role": "history",
+      "short_label": "2026-12-11"
+    },
+    {
+      "commit": "826d9b80",
+      "date": "2026-12-10",
+      "file": "data/snapshots/2026-12-10_826d9b80.json",
+      "id": "2026-12-10_826d9b80",
+      "label": "2026-12-10",
+      "role": "history",
+      "short_label": "2026-12-10"
+    },
+    {
+      "commit": "694d3b62",
+      "date": "2026-12-09",
+      "file": "data/snapshots/2026-12-09_694d3b62.json",
+      "id": "2026-12-09_694d3b62",
+      "label": "2026-12-09",
+      "role": "history",
+      "short_label": "2026-12-09"
+    },
+    {
+      "commit": "65c57dfd",
+      "date": "2026-12-08",
+      "file": "data/snapshots/2026-12-08_65c57dfd.json",
+      "id": "2026-12-08_65c57dfd",
+      "label": "2026-12-08",
+      "role": "history",
+      "short_label": "2026-12-08"
+    },
+    {
+      "commit": "996383a0",
+      "date": "2026-12-07",
+      "file": "data/snapshots/2026-12-07_996383a0.json",
+      "id": "2026-12-07_996383a0",
+      "label": "2026-12-07",
+      "role": "history",
+      "short_label": "2026-12-07"
     }
   ]
 }
