@@ -1,7 +1,7 @@
 {
   "data_mode": "measured",
-  "default_snapshot_id": "2026-12-21_1370fe60",
-  "notice": "2026-12-21 · shelf 1370fe60 · 公開カード全 12 件 · R9700 推奨 全 6 構成 · Option B pp2048→tg1024",
+  "default_snapshot_id": "2026-12-24_4d17155c",
+  "notice": "2026-12-24 · shelf 4d17155c · 公開カード全 12 件 · R9700 推奨 全 6 構成 · Option B pp2048→tg1024",
   "project": "shelf",
   "schema_version": "1.1",
   "title": "R9700 Local LLM Benchmark",
@@ -20,12 +20,12 @@
   ],
   "snapshots": [
     {
-      "commit": "1370fe60",
-      "date": "2026-12-21",
-      "file": "data/snapshots/2026-12-21_1370fe60.json",
-      "id": "2026-12-21_1370fe60",
-      "label": "Latest (2026-12-21)",
-      "note": "1× R9700・9 系列の日次実測。その他の構成は直近の実測値を継承。",
+      "commit": "4d17155c",
+      "date": "2026-12-24",
+      "file": "data/snapshots/2026-12-24_4d17155c.json",
+      "id": "2026-12-24_4d17155c",
+      "label": "Latest (2026-12-24)",
+      "note": "1× R9700・9 系列の日次実測および KV 階層化・マルチターン実測（RAD の出力破損 4 セルと Strata Balanced の 128Ki ページフォルト／c=1 TTFT を無効表示）。その他の構成は直近の実測値を継承。",
       "role": "latest",
       "short_label": "Latest"
     },
@@ -34,51 +34,49 @@
       "date": "2026-12-20",
       "file": "data/snapshots/2026-12-20_c4d04e82.json",
       "id": "2026-12-20_c4d04e82",
-      "label": "1日前 (2026-12-20)",
-      "note": "1× R9700・9 系列の日次実測および KV 階層化・マルチターン実測。その他の構成は直近の実測値を継承。",
-      "role": "history",
-      "short_label": "1日前"
-    },
-    {
-      "commit": "139f73e2",
-      "date": "2026-12-19",
-      "file": "data/snapshots/2026-12-19_139f73e2.json",
-      "id": "2026-12-19_139f73e2",
-      "label": "2日前 (2026-12-19)",
-      "note": "2026-12-19 · shelf 139f73e2 · Mistral 5 Nano を含む TP 全 6 構成、KV 階層化、マルチターンを実測。1× R9700 の 9 系列中、hipfire（hipcc 7.17 で AR 動作）を含む 6 系列は当日実測。Radiance 2.10.0 は IQ4R-V4 起動不具合のため 12 月 17 日、Strata Balanced は統合版への変換、llama.cpp は c=1 の試行間のばらつきのため、それぞれ 12 月 18 日の結果を掲載。",
-      "role": "history",
-      "short_label": "2日前"
-    },
-    {
-      "commit": "f18148e0",
-      "date": "2026-12-17",
-      "file": "data/snapshots/2026-12-17_f18148e0.json",
-      "id": "2026-12-17_f18148e0",
-      "label": "4日前 (2026-12-17)",
+      "label": "4日前 (2026-12-20)",
       "note": "1× R9700・9 系列の日次実測および KV 階層化・マルチターン実測。その他の構成は直近の実測値を継承。",
       "role": "history",
       "short_label": "4日前"
     },
     {
-      "commit": "6c6949d7",
-      "date": "2026-12-15",
-      "file": "data/snapshots/2026-12-15_6c6949d7.json",
-      "id": "2026-12-15_6c6949d7",
-      "label": "6日前 (2026-12-15)",
-      "note": "1× R9700・9 系列の日次実測。その他の構成は直近の実測値を継承。",
+      "commit": "dc670140",
+      "date": "2026-12-18",
+      "file": "data/snapshots/2026-12-18_dc670140.json",
+      "id": "2026-12-18_dc670140",
+      "label": "6日前 (2026-12-18)",
+      "note": "2026-12-18 の測定結果（1× R9700・9 系列の日次実測 [shelf dc670140]／radiance 2.10.0 [666dc2024] は 2.10.1 moe_gemm_q_gated IQ4R-V4 起動回帰のため 2026-12-17 実測値引き継ぎ／rad は v0.91.0 Cargo.lock 不整合のため前回 e1ae05f22 で実測／その他の構成は直近の実測値を継承）",
       "role": "history",
       "short_label": "6日前"
     }
   ],
   "archive": [
     {
-      "commit": "dc670140",
-      "date": "2026-12-18",
-      "file": "data/snapshots/2026-12-18_dc670140.json",
-      "id": "2026-12-18_dc670140",
-      "label": "2026-12-18",
+      "commit": "139f73e2",
+      "date": "2026-12-19",
+      "file": "data/snapshots/2026-12-19_139f73e2.json",
+      "id": "2026-12-19_139f73e2",
+      "label": "2026-12-19",
       "role": "history",
-      "short_label": "2026-12-18"
+      "short_label": "2026-12-19"
+    },
+    {
+      "commit": "f18148e0",
+      "date": "2026-12-17",
+      "file": "data/snapshots/2026-12-17_f18148e0.json",
+      "id": "2026-12-17_f18148e0",
+      "label": "2026-12-17",
+      "role": "history",
+      "short_label": "2026-12-17"
+    },
+    {
+      "commit": "6c6949d7",
+      "date": "2026-12-15",
+      "file": "data/snapshots/2026-12-15_6c6949d7.json",
+      "id": "2026-12-15_6c6949d7",
+      "label": "2026-12-15",
+      "role": "history",
+      "short_label": "2026-12-15"
     },
     {
       "commit": "3875044d",
